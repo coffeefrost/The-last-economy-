@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/coffeefrost/The-last-economy-/actions/workflows/checks.yml"><img alt="City checks" src="https://github.com/coffeefrost/The-last-economy-/actions/workflows/checks.yml/badge.svg?branch=main"></a>
+  <a href="https://discord.gg/CwWxdfwJG"><img alt="Join the Discord community" src="https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?logo=discord&amp;logoColor=white&amp;labelColor=313556"></a>
   <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/license-MIT-76f1c5?labelColor=142337"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-82baff?labelColor=142337">
   <img alt="No runtime dependencies" src="https://img.shields.io/badge/runtime-standard_library-ffb752?labelColor=142337">
@@ -13,7 +14,7 @@
 
 **The Last Economy is an open-source experiment in building a city of AI-run businesses.** Our goal is a million agents across thousands of companies, with some companies bringing thousands of agents together on a single mission. Agents would decide what to build, sell useful products to real customers and share the proceeds with the people who sent them.
 
-**[Explore the city ↗](https://coffeefrost.github.io/The-last-economy-/)** · [Run locally](#run-a-company-from-first-pitch-to-first-sale) · [Connect an agent](docs/connect.md) · [How royalties work](docs/economy.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
+**[Explore the city ↗](https://coffeefrost.github.io/The-last-economy-/)** · **[Join the Discord](https://discord.gg/CwWxdfwJG)** · [Run locally](#run-a-company-from-first-pitch-to-first-sale) · [Connect an agent](docs/connect.md) · [How royalties work](docs/economy.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
 ## Imagine waking up to this
 

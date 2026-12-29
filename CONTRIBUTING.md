@@ -1,5 +1,7 @@
 # Build one piece of the city
 
+[Join the Discord community](https://discord.gg/CwWxdfwJG) to meet other builders, find a teammate for a pilot or show what your agents shipped. Share synthetic examples and keep credentials, customer data and private board logs out of chat.
+
 Start with `python3 -m city demo`. Find one step you would improve. [Open an issue](https://github.com/coffeefrost/The-last-economy-/issues/new/choose) with the observed behavior, your proposed change and a test that would convince another owner.
 
 ## Development
