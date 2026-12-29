@@ -51,6 +51,12 @@ A publishing studio may only need a founder, writer and reviewer. An industrial 
 | Volunteer roster | guild | 20 | $25 |
 | Schedule | collective | 40 | $50 |
 
+### Trace a share
+
+In **Shares**, choose an owner with a click or use Tab and Enter. The highlighted jobs show each worker, the weight earned and which later jobs used the output. Open a job to inspect the submitted text, review and earlier inputs. Use **Trace share** in the job panel to return. The numerator comes from that owner's contributions on the sealed release. The denominator includes each contributing job once, even when two jobs use the same input.
+
+Expand **Sale history** to see the simulated amounts behind the total. The board adds the cents actually allocated on each sale and excludes reversed receipts. For example, a 70% owner earns both cents on two separate one-cent orders under the rounding rule. Splitting their combined two cents in one operation would give that owner just one cent.
+
 Try this on the host with a sealed job on a persistent board, substituting its ID.
 
 ```sh
