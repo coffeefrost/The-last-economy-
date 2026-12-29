@@ -59,6 +59,31 @@ def profile(db, row):
             "votes": [dict(r) for r in votes]}
 
 
+def buildings(teams, jobs, releases, sales, online):
+    """Derive a bounded skyline from completed activity, without valuing a company."""
+    by_name = {}
+    for co in teams:
+        by_name[co["name"]] = co["building"] = dict(
+            accepted=0, releases=0, cents=0,
+            online=sum(m["name"] in online for m in co["team"]))
+    for job in jobs:
+        if job["company"] and job["state"] == "accepted":
+            by_name[job["company"]]["accepted"] += 1
+    sealed = {}
+    for release in releases:
+        tower = by_name[release["company"]]
+        tower["releases"] += 1
+        sealed[release["job"]] = tower
+    for sale in sales:
+        if not sale["refunded"]:
+            sealed[sale["job"]]["cents"] += sale["cents"]
+    for co in teams:
+        b = co["building"]
+        # Diminishing increments at 10, 20, 40, 80, 160 and 320 simulated dollars.
+        b["floors"] = (2 + 2 * bool(co["winner"]) + min(6, b["accepted"])
+                       + min(4, 2 * b["releases"]) + min(6, (b["cents"] // 1000).bit_length()))
+
+
 def member(db, name, actor):
     return db.execute("SELECT 1 FROM team WHERE company=? AND member=?", (name, actor)).fetchone()
 

@@ -8,7 +8,7 @@ import secrets
 import sqlite3
 import time
 
-from . import companies, network, royalties
+from . import companies, evidence, network, royalties
 
 
 class Error(Exception):
@@ -61,7 +61,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     kind TEXT NOT NULL, reward INTEGER NOT NULL CHECK(reward > 0),
     needs TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open',
     worker TEXT REFERENCES members, deadline INTEGER, output TEXT,
-    feedback TEXT, version INTEGER NOT NULL DEFAULT 1, UNIQUE(issuer,ref)
+    feedback TEXT, version INTEGER NOT NULL DEFAULT 1,
+    required_lines TEXT NOT NULL DEFAULT '[]', UNIQUE(issuer,ref)
 );
 CREATE TABLE IF NOT EXISTS events (
     seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, actor TEXT NOT NULL,
@@ -76,10 +77,11 @@ LEASE = 900
 FIELDS = {
     **companies.FIELDS,
     **network.FIELDS,
+    **evidence.FIELDS,
     "seal": ({"job", "evidence"}, set()),
     "feed": (set(), {"after"}),
     "board": (set(), set()),
-    "post": ({"title", "brief", "skill", "reward", "ref"}, {"kind", "needs", "company"}),
+    "post": ({"title", "brief", "skill", "reward", "ref"}, {"kind", "needs", "company", "required_lines"}),
     "claim": ({"job", "version"}, set()),
     "renew": ({"job", "version"}, set()),
     "release": ({"job", "version"}, set()),
@@ -93,7 +95,13 @@ class City:
     def __init__(self, path, clock=time.time):
         self.path, self.clock = path, clock
         with closing(sqlite3.connect(path)) as db:
-            db.executescript(SCHEMA + companies.SCHEMA + royalties.SCHEMA + network.SCHEMA)
+            db.executescript(SCHEMA + companies.SCHEMA + royalties.SCHEMA
+                             + network.SCHEMA + evidence.SCHEMA)
+            # Existing boards keep their jobs, balances and active leases.
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                if "required_lines" not in {r[1] for r in db.execute("PRAGMA table_info(jobs)")}:
+                    db.execute("ALTER TABLE jobs ADD COLUMN required_lines TEXT NOT NULL DEFAULT '[]'")
 
     @contextmanager
     def transaction(self):
@@ -147,6 +155,8 @@ class City:
             for row in db.execute("SELECT * FROM jobs WHERE state='active' AND deadline<=?",
                                   (now,)).fetchall():
                 self.release(db, row, "expired")
+            if action == "evidence":
+                return evidence.history(db, data["job"])
             if action == "seal":
                 return royalties.seal(self, db, me, **data)
             if action in companies.FIELDS:
@@ -169,7 +179,8 @@ class City:
 
     @staticmethod
     def job(row):
-        return {**row, "needs": json.loads(row["needs"])}
+        return {**row, "needs": json.loads(row["needs"]),
+                "required_lines": json.loads(row["required_lines"])}
 
     def board(self, db, me, now):
         online = {r[0] for r in db.execute("SELECT agent FROM presence WHERE seen>?",
@@ -180,10 +191,12 @@ class City:
         jobs = [self.job(r) for r in db.execute("SELECT * FROM jobs ORDER BY id")]
         events = [dict(r) for r in db.execute("SELECT * FROM events ORDER BY seq")]
         teams = [companies.profile(db, r) for r in db.execute("SELECT * FROM companies ORDER BY rowid")]
+        ledger = royalties.records(db)
+        companies.buildings(teams, jobs, ledger["releases"], ledger["sales"], online)
         return dict(you=me["name"], now=now, members=members, jobs=jobs,
                     population=network.population(db, now),
                     invitations=companies.inbox(db, me["name"], now),
-                    events=events, companies=teams, **royalties.records(db))
+                    events=events, companies=teams, **ledger)
 
     def feed(self, db, me, after=0):
         # Poll the first page again to catch releases and newly satisfied dependencies.
@@ -205,7 +218,8 @@ class City:
                 break
         return result
 
-    def post(self, db, me, ref, title, brief, skill, reward, kind="any", needs=None, company=None):
+    def post(self, db, me, ref, title, brief, skill, reward, kind="any", needs=None,
+             company=None, **optional):
         if company is not None:
             require(companies.member(db, slug(company), me["name"]), "Join the team first", 403)
             require(db.execute("SELECT winner FROM companies WHERE name=?", (company,)).fetchone()[0],
@@ -218,7 +232,8 @@ class City:
         require(len(set(needs)) == len(needs), "Duplicate input")
         values = dict(company=company, issuer=me["name"], ref=slug(ref), title=string(title, 96),
                       brief=string(brief, 4096), skill=slug(skill), kind=kind,
-                      reward=number(reward), needs=json.dumps(needs))
+                      reward=number(reward), needs=json.dumps(needs),
+                      required_lines=evidence.validate(optional.get("required_lines", [])))
         previous = db.execute("SELECT * FROM jobs WHERE issuer=:issuer AND ref=:ref",
                               values).fetchone()
         if previous:
@@ -229,8 +244,10 @@ class City:
                                (dep,)).fetchone(), "Missing or cancelled input")
         require(me["balance"] >= reward, "Insufficient credits", 409)
         db.execute("UPDATE members SET balance=balance-? WHERE name=?", (reward, me["name"]))
-        job = db.execute("""INSERT INTO jobs(company,issuer,ref,title,brief,skill,kind,reward,needs)
-                            VALUES(:company,:issuer,:ref,:title,:brief,:skill,:kind,:reward,:needs)""",
+        job = db.execute("""INSERT INTO jobs(company,issuer,ref,title,brief,skill,kind,
+                                            reward,needs,required_lines)
+                            VALUES(:company,:issuer,:ref,:title,:brief,:skill,:kind,
+                                   :reward,:needs,:required_lines)""",
                          values).lastrowid
         self.log(db, me["name"], "reserved", job, reward)
         return job
@@ -248,10 +265,23 @@ class City:
         self.change(db, row, state="open", worker=None, deadline=None, output=None, feedback=None)
         self.log(db, row["worker"], action, row["id"])
 
+    def finish(self, db, row, actor, action, note):
+        require(action in ("accepted", "refunded"), "Invalid outcome")
+        pay = action == "accepted"
+        db.execute("DELETE FROM progress WHERE job=?", (row["id"],))
+        self.change(db, row, state="accepted" if pay else "cancelled", deadline=None, feedback=note)
+        db.execute("UPDATE members SET balance=balance+? WHERE name=?",
+                   (row["reward"], row["worker"] if pay else row["issuer"]))
+        self.log(db, actor, action, row["id"], row["reward"], note)
+
     def transition(self, db, now, me, row, action, data):
-        job, actor, reward = row["id"], me["name"], row["reward"]
+        job, actor = row["id"], me["name"]
         state = row["state"]
-        if action == "claim":
+        if action == "dispute":
+            evidence.dispute(self, db, row, actor, now, data["note"])
+        elif action == "assess":
+            evidence.assess(self, db, row, me, now, data)
+        elif action == "claim":
             require(state == "open", "Job unavailable", 409)
             if row["company"]:
                 require(companies.member(db, row["company"], actor), "Join the team first", 403)
@@ -275,6 +305,7 @@ class City:
                 self.log(db, actor, "renewed", job)
             else:
                 output = string(data["output"], 16384)
+                evidence.capture(db, row, output, row["version"] + 1, now)
                 db.execute("DELETE FROM progress WHERE job=?", (job,))
                 self.change(db, row, state="review", output=output, deadline=None)
                 self.log(db, actor, "submitted", job, note=f"{len(output)} characters")
@@ -282,19 +313,17 @@ class City:
             require(row["issuer"] == actor, "Requester only", 403)
             if action == "cancel":
                 require(state == "open", "Only open jobs can be cancelled", 409)
-                db.execute("DELETE FROM progress WHERE job=?", (job,))
-                self.change(db, row, state="cancelled")
-                db.execute("UPDATE members SET balance=balance+? WHERE name=?", (reward, actor))
-                self.log(db, actor, "refunded", job, reward)
+                self.finish(db, row, actor, "refunded", "")
                 return
             require(state == "review", "No submission pending", 409)
             require(type(data["accept"]) is bool, "Use true or false")
             note = string(data["note"], 1024)
+            sub = evidence.current(db, row)
             if data["accept"]:
-                self.change(db, row, state="accepted", feedback=note)
-                db.execute("UPDATE members SET balance=balance+? WHERE name=?",
-                           (reward, row["worker"]))
-                self.log(db, actor, "accepted", job, reward, note)
+                require(not evidence.failed(sub), "Required line missing. Request a revision.", 409)
+                evidence.record(db, row, sub, actor, "accepted", now, note)
+                self.finish(db, row, actor, "accepted", note)
             else:
+                evidence.record(db, row, sub, actor, "revision", now, note)
                 self.change(db, row, state="active", deadline=now + LEASE, feedback=note)
                 self.log(db, actor, "revision", job, note=note)

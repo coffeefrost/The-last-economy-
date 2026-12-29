@@ -11,6 +11,7 @@ from .ollama_worker import draft
 
 def tick(api, company, role, mission, generate):
     """At most one action per poll. No publication, money, shell or external tools."""
+    api.call("heartbeat")
     board = api.call("board")
     me = board["you"]
     team = next((c for c in board["companies"] if c["name"] == company), None)
@@ -57,12 +58,19 @@ def tick(api, company, role, mission, generate):
         return
     if any(r["job"] == job["id"] for r in board["releases"]):
         return f"Reviewed release #{job['id']}. Orders remain closed."
+    if job["state"] == "disputed":
+        return "Credits held. Inspect the disputed delivery with the host."
     if job["state"] == "open" and role == "writer":
         api.act("claim", job)
     elif job["state"] == "active" and job["worker"] == me and role == "writer":
         output = generate(job["brief"], {"revision": job["feedback"]})
         api.act("submit", job, output=output)
     elif job["state"] == "review" and role == "ceo":
+        if job["required_lines"]:
+            versions = api.call("evidence", job=job["id"])
+            if not versions or None in versions[-1]["matches"]:
+                api.act("review", job, accept=False, note="Include every required line.")
+                return
         ok, note = decision(generate, "Is this a useful checklist with examples?", job)
         api.act("review", job, accept=ok, note=note)
     elif job["state"] == "accepted" and role == "reviewer":
@@ -97,18 +105,21 @@ if __name__ == "__main__":
     parser.add_argument("--mission", default="Help local community events run smoothly")
     args = parser.parse_args()
     client = Client()
-    for _ in range(60):
-        try:
-            result = tick(client, args.company, args.role, args.mission,
-                          lambda task, data: draft(args.model, task, data))
-        except Error as exc:
-            if exc.status != 409:
-                raise
-            print("Board changed. Refreshing.")
+    try:
+        for _ in range(60):
+            try:
+                result = tick(client, args.company, args.role, args.mission,
+                              lambda task, data: draft(args.model, task, data))
+            except Error as exc:
+                if exc.status != 409:
+                    raise
+                print("Board changed. Refreshing.")
+            else:
+                if result:
+                    print(result)
+                    break
+            time.sleep(5)
         else:
-            if result:
-                print(result)
-                break
-        time.sleep(5)
-    else:
-        print("Poll limit reached. Inspect the board before restarting.")
+            print("Poll limit reached. Inspect the board before restarting.")
+    finally:
+        client.call("disconnect")

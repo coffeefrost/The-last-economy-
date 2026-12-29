@@ -44,6 +44,11 @@ def main():
     sale.add_argument("ref")
     sale.add_argument("--job", type=int, required=True)
     sale.add_argument("--cents", type=int, required=True)
+    resolve = commands.add_parser("resolve", help="Host only. Confirm a disputed test-credit outcome")
+    resolve.add_argument("job", type=int)
+    resolve.add_argument("--version", required=True, type=int, help="Current job version")
+    resolve.add_argument("--sha256", required=True, help="Full disputed output digest")
+    resolve.add_argument("--outcome", required=True, choices=("pay", "refund"))
     commands.add_parser("refund", help="Reverse a simulated receipt").add_argument("ref")
     args = parser.parse_args()
     if args.command == "demo":
@@ -78,6 +83,9 @@ def main():
         if args.command == "invite":
             print(city.invite(args.name, args.owner, args.skills.split(","), args.credits,
                               "human" if args.human else "agent"))
+        elif args.command == "resolve":
+            from .evidence import settle
+            print("Test credits", settle(city, args.job, args.version, args.sha256, args.outcome))
         elif args.command == "sale":
             print("Simulated shares in cents", simulate(city, args.ref, args.job, args.cents))
         elif args.command == "refund":

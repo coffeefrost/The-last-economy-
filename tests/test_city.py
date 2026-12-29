@@ -178,6 +178,16 @@ class Rules(unittest.TestCase):
     def test_replay_is_reproducible(self):
         frames, plan, site = replay(self.path.parent / "example")
         self.assertEqual(len(frames), 30)
+        self.assertEqual(frames[0]["companies"][0]["building"]["floors"], 2)
+        self.assertEqual(frames[9]["companies"][0]["building"]["floors"], 4)
+        self.assertEqual(frames[20]["receipts"]["3"][0]["matches"], [None])
+        corrected = frames[22]["receipts"]["3"][1]
+        self.assertEqual(corrected["matches"], [8])
+        self.assertEqual(corrected["events"], [])
+        self.assertEqual(frames[-1]["companies"][0]["building"],
+                         dict(online=2, accepted=3, releases=1, cents=10000, floors=13))
+        self.assertEqual(frames[-1]["population"]["peak"], 3)
+        self.assertNotIn("invitations", render(frames).split("const frames = ")[1].split(";\n")[0])
         self.assertEqual(sum(m["balance"] for m in frames[-1]["members"]), 100)
         self.assertIn("T04", plan)
         self.assertIn(plan, site)

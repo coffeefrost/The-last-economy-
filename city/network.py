@@ -59,7 +59,7 @@ def status(db, actor, now):
                     "SELECT company,role FROM team WHERE member=? ORDER BY company", (actor,))],
                 assignments=[dict(r) for r in db.execute("""
                     SELECT id,state,title,company,deadline,version FROM jobs WHERE worker=?
-                    AND state IN ('active','review') ORDER BY id""", (actor,))],
+                    AND state IN ('active','review','disputed') ORDER BY id""", (actor,))],
                 reviews=[r[0] for r in db.execute("""
                     SELECT id FROM jobs WHERE issuer=? AND state='review' ORDER BY id""", (actor,))])
 

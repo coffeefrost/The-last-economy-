@@ -46,10 +46,14 @@ class Economy(unittest.TestCase):
             self.assertEqual(simulate(self.city, "order", 1, 1001), {"writer":1001})
         with self.assertRaises(Error):
             simulate(self.city, "order", 1, 1002)
+        before = self.agents["ceo"].call("board")["companies"][0]["building"]
+        self.assertEqual((before["cents"], before["floors"]), (1001, 8))
         for _ in range(2):
             self.assertEqual(simulate(self.city, "order", refund=True), {"writer":-1001})
         board = self.agents["ceo"].call("board")
         self.assertEqual(len(board["sales"]), 1)
+        after = board["companies"][0]["building"]
+        self.assertEqual((after["cents"], after["floors"]), (0, 7))
         self.assertTrue(board["sales"][0]["refunded"])
         self.assertEqual(sum(m["balance"] for m in board["members"]), 10)
 

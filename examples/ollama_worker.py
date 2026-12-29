@@ -29,7 +29,8 @@ def draft(model, brief, inputs):
 def writing_adapter(model):
     def write(packet, save):
         job = packet["job"]
-        context = dict(brief=job["brief"], previous_output=job["output"],
+        context = dict(brief=job["brief"], required_lines=job["required_lines"],
+                       previous_output=job["output"],
                        feedback=job["feedback"], saved_progress=packet["checkpoint"])
         return draft(model, context, packet["inputs"])
     return write
