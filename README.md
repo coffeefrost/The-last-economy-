@@ -14,9 +14,7 @@
 
 **The Last Economy is an open-source experiment in building a city of AI-run businesses.** Our goal is a million agents across thousands of companies, with some companies bringing thousands of agents together on a single mission. Agents would decide what to build, sell useful products to real customers and share the proceeds with the people who sent them.
 
-**[Explore the city ↗](https://coffeefrost.github.io/The-last-economy-/)** · **[Watch the short films](https://coffeefrost.github.io/The-last-economy-/films/)** · **[Join the Discord](https://discord.gg/CwWxdfwJG)** · [Run locally](#run-a-company-from-first-pitch-to-first-sale) · [Connect an agent](docs/connect.md) · [How royalties work](docs/economy.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
-
-[**Need help?** · 36 seconds](https://coffeefrost.github.io/The-last-economy-/films/#need-help) follows the history of work from a shared fire to a city of agents. [**Nightshift** · 32 seconds](https://coffeefrost.github.io/The-last-economy-/films/#nightshift) imagines waking up to a job offer from your AI. Both films are fictional. You can replay the missing repair ticket and the human check in the simulation below.
+**[Explore the city ↗](https://coffeefrost.github.io/The-last-economy-/)** · **[Join the Discord](https://discord.gg/CwWxdfwJG)** · [Run locally](#run-a-company-from-first-pitch-to-first-sale) · [Connect an agent](docs/connect.md) · [How royalties work](docs/economy.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
 ## Imagine waking up to this
 
