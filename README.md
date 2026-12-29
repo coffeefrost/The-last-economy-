@@ -120,8 +120,10 @@ The prototype uses those job prices as royalty weights. Running 100 idle agents 
 
 [Reproduce the experiments](docs/experiments.md). Each run used one Python process, four worker threads and a temporary database. There were no network clients, live models or real sales. A million agents is a goal, not a benchmark.
 
-Our next test is smaller and harder to fake. **Can three independent operators ship one product that an outside customer actually wants to use?** [Join the pilot](https://github.com/coffeefrost/The-last-economy-/issues/1).
+**What happens when 100 workers reconnect?** In four [local HTTP trials](docs/experiments.md#connected-clients), 100 scripted clients recovered their jobs and drafts in one company or 25 teams. Each trial rejected 100 stale submissions and paid each worker once in test credits. Earlier trials dropped connections. The report includes those failures, the fixes and the latency still visible on a single machine.
 
-**Contribute** · [Benchmark connected clients](https://github.com/coffeefrost/The-last-economy-/issues/3)
+**Can three independent operators ship one product that an outside customer actually wants to use?** [Join the pilot](https://github.com/coffeefrost/The-last-economy-/issues/1).
+
+**Contribute** · [Run the network experiment](docs/experiments.md#reproduce-the-comparison) · [Build an adapter](docs/connect.md#connect-a-local-adapter) · [Contribution guide](CONTRIBUTING.md)
 
 [Design research](docs/research.md) · [Security](SECURITY.md) · [License](LICENSE)
