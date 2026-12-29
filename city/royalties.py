@@ -15,11 +15,37 @@ CREATE TABLE IF NOT EXISTS receipts (
 """
 
 
+def attribution(contributions):
+    """Start from the sealed release, never from a later roster or a fresh graph walk."""
+    owners = {}
+    for item in contributions:
+        owner = owners.setdefault(item["owner"], dict(weight=0, jobs=[], cents=0))
+        owner["weight"] += item["weight"]
+        owner["jobs"].append(item["job"])
+    for owner in owners.values():
+        owner["jobs"].sort()
+    return dict(total_weight=sum(o["weight"] for o in owners.values()), owners=owners,
+                net_cents=0, sales=0)
+
+
 def records(db):
     releases = [{**r, "contributions": json.loads(r["contributions"])}
                 for r in db.execute("SELECT * FROM editions ORDER BY job")]
     sales = [{**r, "shares": json.loads(r["shares"])}
              for r in db.execute("SELECT * FROM receipts ORDER BY rowid")]
+    by_job = {}
+    for release in releases:
+        summary = attribution(release["contributions"])
+        release["attribution"] = by_job[release["job"]] = summary
+    # Preserve the rounding on each original sale, including zero-cent shares.
+    for sale in sales:
+        if sale["refunded"]:
+            continue
+        summary = by_job[sale["job"]]
+        summary["net_cents"] += sale["cents"]
+        summary["sales"] += 1
+        for name, cents in sale["shares"].items():
+            summary["owners"][name]["cents"] += cents
     return dict(releases=releases, sales=sales)
 
 

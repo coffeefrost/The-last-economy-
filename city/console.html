@@ -97,6 +97,29 @@ textarea{min-height:94px}
 #legend:has(button:nth-child(5)){grid-template-columns:repeat(5,1fr)}
 .entry .online{font-size:12px}
 #towers use{pointer-events:none}
+.payout-head{justify-content:space-between;gap:4px 16px}
+.payout-head strong{color:var(--green);font-variant-numeric:tabular-nums}
+.payout-grid{display:grid;grid-template-columns:minmax(260px,2fr) minmax(0,3fr);gap:20px;margin:16px 0}
+.owners{display:flex;flex-direction:column;gap:6px;min-width:0}
+.owners button,.job-link{width:100%;text-align:left;padding:12px 14px;font-variant-numeric:tabular-nums}
+.owners button[aria-pressed=true]{background:#102e32}
+.owners small,.job-link small{font-weight:500;letter-spacing:0}
+.owners .row,.job-link .row{justify-content:space-between;gap:2px 12px}
+.weight{display:block;background:#344554;height:4px;border-radius:3px;margin-top:8px}
+.weight span{display:block;background:#87aed0;height:100%;border-radius:inherit}
+[aria-pressed=true] .weight span{background:var(--green)}
+.trace{background:#0a1524;padding:15px 18px;border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.trace h3{margin:4px 0 2px;font-size:20px}
+.trace h3,.trace .job-link b{color:var(--green)}
+.trace p{margin:3px 0 9px;font-size:14px}
+.job-link{border-left:3px solid var(--green);margin-top:6px;background:#122437}
+.trace details{margin-top:10px}
+.trace summary{font-size:14px}
+#inspect:focus-visible,.owners button:focus-visible,.job-link:focus-visible{outline:3px solid #ffce88;outline-offset:3px}
+@media(max-width:700px){
+.payout-grid{grid-template-columns:1fr;gap:12px}
+.owners button,.trace,.job-link{padding:10px 12px}
+}
 @media(max-width:840px){
 .split{grid-template-columns:1fr}.intro{padding:20px 0}#inspect{min-height:0}
 .entry{grid-template-columns:40px 1fr 90px;gap:6px}
@@ -155,7 +178,7 @@ nav{gap:0}nav button{padding:5px;font-size:11px}#inspect{padding:16px}#legend bu
 <input aria-label="Run step" id="seek" type="range" min="1" value="1"><output id="position"></output>
 </div>
 </article>
-<article id="inspect"></article>
+<article id="inspect" tabindex="-1"></article>
 </div>
 <section>
 <nav aria-label="Board views"><button data-tab="companies">Companies</button><button data-tab="jobs">Jobs</button><button data-tab="members">Members</button><button data-tab="events">History</button><button data-tab="royalties">Shares</button></nav>
@@ -259,9 +282,20 @@ function inspect(j) {
     }));
     box.append(files);
   } else if(!offline) box.append(btn("Submission history",()=>openRecord(j)));
-  const receipt=board.sales.find(s=>s.job===j.id&&!s.refunded);
-  if(receipt) box.append(node("hr"),node("span","Simulated royalties · no cash value","label"),
-    node("p",Object.entries(receipt.shares).map(([owner,n])=>owner+" $"+(n/100).toFixed(2)).join(" · ")));
+  const release=board.releases.find(r=>r.job===j.id);
+  if(release) {
+    const a=release.attribution;
+    box.append(node("hr"),node("span","Simulated royalties · no cash value","label"),
+      node("p",Object.entries(a.owners).map(([name,part])=>name+" "+money(part.cents)).join(" · ")));
+  }
+  const origin=board.releases.find(r=>r.job===shareOrigin&&r.contributions.some(c=>c.job===j.id));
+  const source=origin||release||board.releases.find(r=>r.contributions.some(c=>c.job===j.id));
+  if(source) {
+    const owner=source.contributions.find(c=>c.job===j.id).owner;
+    const jump=btn("Trace "+owner+"’s share ↓",()=>openShares(source.job,owner));
+    jump.style.marginTop="10px";
+    box.append(jump);
+  }
   if (j.feedback) box.append(node("hr"),node("span","Review","label"),node("p",j.feedback));
   if (!offline) actions(box,j);
 }
@@ -402,6 +436,103 @@ async function openRecord(j) {
   } catch(e) {proof.replaceChildren(node("p",e.message,"issue"))}
 }
 $("closeRecord").onclick=()=>$("record").close();
+let shareOrigin=null;
+const ownerSelection=new Map();
+const money=cents=>"$"+(cents/100).toFixed(2);
+function openShares(release,owner) {
+  stop();
+  ownerSelection.set(release,owner);
+  tab="royalties";
+  draw();
+  const active=$("owners-"+release)?.querySelector('[aria-pressed="true"]');
+  if(active) {
+    active.focus({preventScroll:true});
+    active.closest(".payout-grid").scrollIntoView({block:"center"});
+  }
+}
+function drawShares(list) {
+  list.append(node("small","SIMULATED ROYALTIES · NO CASH VALUE"));
+  if(!board.releases.length) list.append(node("p","Waiting for independent release review."));
+  const jobs=new Map(board.jobs.map(j=>[j.id,j]));
+  const orders=new Map();
+  for(const sale of board.sales) {
+    if(!orders.has(sale.job)) orders.set(sale.job,[]);
+    orders.get(sale.job).push(sale);
+  }
+  for(const release of board.releases) {
+    const id=release.job, a=release.attribution, sales=orders.get(id)||[];
+    const top=node("div",null,"row payout-head");
+    top.append(node("h2",release.company+" / Release #"+id),
+      node("strong",money(a.net_cents)+" · "+a.sales+" net sale"+(a.sales===1?"":"s")));
+    list.append(node("hr"),top,node("p","Reviewed by @"+release.reviewer+" · "+release.evidence));
+    const grid=node("div",null,"payout-grid"), selectors=node("div",null,"owners");
+    const trace=node("div",null,"trace");
+    selectors.id="owners-"+id;
+    selectors.setAttribute("role","group");
+    selectors.setAttribute("aria-label","Select an owner for release #"+id);
+    trace.id="trace-"+id;
+    trace.setAttribute("aria-live","polite");
+    const rows=new Map(release.contributions.map(c=>[c.job,c]));
+    const usedBy=new Map();
+    for(const c of release.contributions) {
+      for(const dep of jobs.get(c.job).needs) {
+        if(!usedBy.has(dep)) usedBy.set(dep,[]);
+        usedBy.get(dep).push("#"+c.job);
+      }
+    }
+    const choices=new Map();
+    function highlight(name) {
+      ownerSelection.set(id,name);
+      const part=a.owners[name];
+      for(const [owner,button] of choices) button.setAttribute("aria-pressed",String(owner===name));
+      trace.replaceChildren(node("small","CONTRIBUTING JOBS · "+part.jobs.length),
+        node("h3",name+" · "+money(part.cents)),
+        node("p",part.weight+" of "+a.total_weight+" weight · "+part.cents.toLocaleString("en-US")+" simulated cents"));
+      for(const job of part.jobs) {
+        const c=rows.get(job), target=jobs.get(job);
+        const link=btn("",()=>{
+          shareOrigin=id;
+          selectJob(job);
+          $("inspect").focus({preventScroll:true});
+          $("inspect").scrollIntoView({block:"start"});
+        },"job-link");
+        const line=node("span",null,"row");
+        line.append(node("b","#"+job+" · "+target.title),node("span","View job ↑"));
+        const path=job===id?"Final delivery":"Input for "+usedBy.get(job).join(", ");
+        link.append(line,node("small","@"+c.member+" · "+c.weight+" weight · "+path));
+        trace.append(link);
+      }
+      if(!sales.length) trace.append(node("p","Release sealed. No simulated sales yet."));
+      else {
+        const receipts=node("details");
+        receipts.append(node("summary","Sale history ("+sales.length+")"));
+        for(const sale of sales) {
+          const earned=money(sale.shares[name]);
+          receipts.append(node("p",sale.ref+" · "+earned+" of "+money(sale.cents)+
+            (sale.refunded?" · Reversed in full · $0.00 net":"")));
+        }
+        trace.append(receipts);
+      }
+    }
+    const owners=Object.entries(a.owners).sort(([,x],[,y])=>y.weight-x.weight);
+    for(const [name,part] of owners) {
+      const button=btn("",()=>{stop();highlight(name)});
+      button.setAttribute("aria-controls",trace.id);
+      const label=node("span",null,"row");
+      label.append(node("b",name),node("span",money(part.cents)));
+      const bar=node("span",null,"weight"), fill=node("span");
+      fill.style.width=(100*part.weight/a.total_weight)+"%";
+      bar.append(fill);
+      button.append(label,node("small",part.weight+" / "+a.total_weight+" weight"),bar);
+      selectors.append(button);
+      choices.set(name,button);
+    }
+    const preferred=ownerSelection.get(id);
+    highlight(choices.has(preferred)?preferred:(rows.get(selected)?.owner||owners[0][0]));
+    grid.append(selectors,trace);
+    list.append(grid);
+  }
+}
 function draw() {
   $("app").hidden=false;
   $("login").hidden=true;
@@ -448,19 +579,7 @@ function draw() {
     list.append(row);
   }
   if(tab==="companies") teams();
-  if(tab==="royalties") {
-    list.append(node("small","TEST RECEIPTS · NO CASH VALUE"));
-    if(!board.releases.length) list.append(node("p","Waiting for independent release review."));
-    for(const release of board.releases) {
-      list.append(node("hr"),node("h2",release.company+" / #"+release.job),node("p","@"+release.reviewer+" · "+release.evidence));
-      for(const c of release.contributions) entry(["#"+c.job,"@"+c.member,c.owner,"weight",String(c.weight)],c.job);
-    }
-    for(const sale of board.sales) {
-      list.append(node("hr"),node("b",sale.ref+" · Job #"+sale.job+" · "+(sale.refunded?"reversed":"simulated")));
-      for(const [owner,n] of Object.entries(sale.shares))
-        list.append(node("p",owner+" · "+(sale.refunded?"0.00":(n/100).toFixed(2))+" test dollars"));
-    }
-  }
+  if(tab==="royalties") drawShares(list);
   if(tab==="jobs") for(const j of jobs)
     entry(["#"+j.id,j.title,j.worker?"@"+j.worker:j.skill,jobLabel(j),j.reward+" cr"],j.id);
   if(tab==="members") board.members.forEach((m,i)=>entry([String(i+1),"@"+m.name,m.skills.join(", "),
@@ -471,6 +590,8 @@ function draw() {
 }
 function show(n, follow=true) {
   index=n;
+  ownerSelection.clear();
+  shareOrigin=null;
   const jobs=new Map(), events=[];
   let companies=[];
   const receipts={};

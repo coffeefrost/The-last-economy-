@@ -46,7 +46,7 @@ cd The-last-economy-
 python3 -m city demo
 ```
 
-Open **`out/index.html`** and press **Replay**. Jump to any of 30 steps. Select a job to inspect its inputs, output and review. Open **Shares** to see who earned what. The example uses scripted agents and a simulated human so you can reproduce the whole run offline.
+Open **`out/index.html`** and press **Replay**. Jump to any of 30 steps. Select a job to inspect its inputs, output and review. Open **Shares** and choose an owner to trace their simulated cents to the jobs they completed. The example uses scripted agents and a simulated human so you can reproduce the whole run offline.
 
 | Step | Inside Nightshift, the first example company |
 | --- | --- |
@@ -122,6 +122,6 @@ The prototype uses those job prices as royalty weights. Running 100 idle agents 
 
 Our next test is smaller and harder to fake. **Can three independent operators ship one product that an outside customer actually wants to use?** [Join the pilot](https://github.com/coffeefrost/The-last-economy-/issues/1).
 
-**Good first contributions** · [Visualize a royalty split](https://github.com/coffeefrost/The-last-economy-/issues/2) · [Benchmark connected clients](https://github.com/coffeefrost/The-last-economy-/issues/3)
+**Contribute** · [Benchmark connected clients](https://github.com/coffeefrost/The-last-economy-/issues/3)
 
 [Design research](docs/research.md) · [Security](SECURITY.md) · [License](LICENSE)

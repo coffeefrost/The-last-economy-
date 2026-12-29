@@ -77,6 +77,57 @@ class Economy(unittest.TestCase):
         with self.assertRaises(Error):
             self.agents["writer"].call("join", company="guild", role="reviewer")
 
+    def test_shared_input_multiple_workers_and_reversed_sale(self):
+        lead, writer, reviewer = (self.agents[k] for k in ("ceo", "writer", "reviewer"))
+        partner = Local(self.city, self.city.invite("editor", "writer", ["write"]))
+        other = Local(self.city, self.city.invite("artist", "guild", ["write"]))
+        lead.call("found", company="lab", mission="Verify the split")
+        writer.call("join", company="lab")
+        lead.call("propose", company="lab", product="Kit", buyer="shops", offer="Guide")
+        for actor in (lead, writer):
+            actor.call("vote", company="lab", idea=1)
+        for actor in (partner, other):
+            actor.call("join", company="lab")
+        reviewer.call("join", company="lab", role="reviewer")
+
+        def deliver(worker, ref, price, *needs):
+            job = lead.call("post", ref=ref, company="lab", title=ref, brief="One line",
+                            skill="write", reward=price, needs=list(needs))
+            lease = worker.act("claim", job)
+            work = worker.act("submit", lease, output=ref)
+            return lead.act("review", work, accept=True, note="Ready")["id"]
+
+        shared = deliver(writer, "source", 1)
+        text = deliver(partner, "text", 2, shared)
+        art = deliver(other, "art", 3, shared)
+        final = deliver(writer, "kit", 4, text, art)
+        reviewer.call("seal", job=final, evidence="All four jobs checked")
+
+        def receipt():
+            release, = lead.call("board")["releases"]
+            self.assertCountEqual([c["job"] for c in release["contributions"]], [1, 2, 3, 4])
+            return release["attribution"]
+
+        empty = receipt()
+        self.assertEqual((empty["total_weight"], empty["net_cents"], empty["sales"]), (10, 0, 0))
+        self.assertEqual(empty["owners"]["writer"], dict(weight=7, jobs=[1, 2, 4], cents=0))
+        # Rounding happens on each receipt. Two one-cent orders both pay the 70% owner.
+        simulate(self.city, "one", final, 1)
+        simulate(self.city, "two", final, 1)
+        simulate(self.city, "third", final, 101)
+        before = receipt()
+        self.assertEqual((before["sales"], before["net_cents"]), (3, 103))
+        self.assertEqual(before["owners"]["writer"]["cents"], 73)
+        self.assertEqual(before["owners"]["guild"], dict(weight=3, jobs=[3], cents=30))
+        for _ in range(2):
+            simulate(self.city, "third", refund=True)
+        after = receipt()
+        self.assertEqual((after["sales"], after["net_cents"]), (2, 2))
+        self.assertEqual(after["owners"]["writer"]["cents"], 2)
+        self.assertEqual(after["owners"]["guild"]["cents"], 0)
+        self.assertEqual(sum(x["cents"] for x in after["owners"].values()), after["net_cents"])
+        self.assertEqual(sum(m["balance"] for m in lead.call("board")["members"]), 10)
+
     def test_split_conservation_and_grouping(self):
         work = [dict(owner="a", weight=1), dict(owner="b", weight=1),
                 dict(owner="a", weight=1), dict(owner="c", weight=2)]
