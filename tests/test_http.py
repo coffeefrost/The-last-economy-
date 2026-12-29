@@ -1,5 +1,4 @@
 import http.client
-from http.server import ThreadingHTTPServer
 import json
 from pathlib import Path
 import socket
@@ -10,7 +9,7 @@ from unittest.mock import patch
 
 from city.client import Client
 from city.core import City, Error
-from city.server import Handler
+from city.server import CityServer, Handler
 from city.worker import Assignment, run
 from examples.ollama_worker import draft
 
@@ -25,7 +24,7 @@ class Transport(unittest.TestCase):
 
     def test_real_loopback(self):
         try:
-            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            server = CityServer(("127.0.0.1", 0), Handler)
         except PermissionError:
             self.skipTest("Local sandbox disallows binding sockets")
         self.addCleanup(server.server_close)

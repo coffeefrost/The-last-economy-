@@ -8,6 +8,12 @@ from .core import Error, require
 from .view import render
 
 
+class CityServer(ThreadingHTTPServer):
+    # Reconnecting workers can arrive in a burst before the accept loop catches up.
+    # This is a pending connection queue, not a worker limit.
+    request_queue_size = max(128, ThreadingHTTPServer.request_queue_size)
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 15
 
@@ -70,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(city, port):
-    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+    with CityServer(("127.0.0.1", port), Handler) as server:
         server.city = city
         print(f"Private city • http://127.0.0.1:{server.server_port} • Ctrl+C to stop", flush=True)
         server.serve_forever()

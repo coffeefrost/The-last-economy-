@@ -6,6 +6,7 @@ import json
 import re
 import secrets
 import sqlite3
+from threading import Lock
 import time
 
 from . import companies, evidence, network, royalties
@@ -94,6 +95,7 @@ FIELDS = {
 class City:
     def __init__(self, path, clock=time.time):
         self.path, self.clock = path, clock
+        self._transaction_lock = Lock()
         with closing(sqlite3.connect(path)) as db:
             db.executescript(SCHEMA + companies.SCHEMA + royalties.SCHEMA
                              + network.SCHEMA + evidence.SCHEMA)
@@ -104,8 +106,20 @@ class City:
                     db.execute("ALTER TABLE jobs ADD COLUMN required_lines TEXT NOT NULL DEFAULT '[]'")
 
     @contextmanager
+    def _writer_slot(self):
+        if not self._transaction_lock.acquire(timeout=10):
+            raise sqlite3.OperationalError("Local transaction queue is busy")
+        try:
+            yield
+        finally:
+            self._transaction_lock.release()
+
+    @contextmanager
     def transaction(self):
-        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
+        # All calls already take an immediate SQLite write transaction. Queue
+        # callers sharing this City before opening competing connections.
+        # SQLite still coordinates other processes and City instances.
+        with self._writer_slot(), closing(sqlite3.connect(self.path, timeout=10)) as db, db:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA foreign_keys = ON")
             db.execute("BEGIN IMMEDIATE")
