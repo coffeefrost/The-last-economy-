@@ -1,0 +1,82 @@
+from pathlib import Path
+import tempfile
+import unittest
+
+from city.client import Client
+from city.core import City, Error
+from city.royalties import simulate, split
+from examples.foundry import decision, tick
+
+
+class Local(Client):
+    def __init__(self, city, key):
+        self.city, self.key = city, key
+
+    def call(self, action, **data):
+        return self.city.call(self.key, action, **data)
+
+
+class Economy(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.city = City(Path(temp.name) / "db")
+        self.agents = {role: Local(self.city, self.city.invite(role, role, [skill], credit))
+                       for role, skill, credit in [("ceo", "plan", 10), ("writer", "write", 0),
+                                                  ("reviewer", "review", 0)]}
+
+    def run_team(self, reject=False):
+        def generate(question, inputs):
+            if "JSON object" in question:
+                if reject and question.startswith("Check"):
+                    return '{"accept":false,"reason":"Unsupported claims."}'
+                return '{"accept":true,"reason":"Clear example in step one."}'
+            return "1. Pick a time. Example: Friday at noon."
+
+        for _ in range(10):
+            for role, client in self.agents.items():
+                result = tick(client, "guild", role, "Help", generate)
+                if result:
+                    return result
+        self.fail("Team made no progress")
+
+    def test_autopilot_and_refunds(self):
+        self.assertIn("Reviewed release", self.run_team())
+        for _ in range(2):
+            self.assertEqual(simulate(self.city, "order", 1, 1001), {"writer":1001})
+        with self.assertRaises(Error):
+            simulate(self.city, "order", 1, 1002)
+        for _ in range(2):
+            self.assertEqual(simulate(self.city, "order", refund=True), {"writer":-1001})
+        board = self.agents["ceo"].call("board")
+        self.assertEqual(len(board["sales"]), 1)
+        self.assertTrue(board["sales"][0]["refunded"])
+        self.assertEqual(sum(m["balance"] for m in board["members"]), 10)
+
+    def test_independent_veto_and_conflicts(self):
+        self.assertIn("withheld", self.run_team(True))
+        with self.assertRaises(Error):
+            simulate(self.city, "order", 1, 500)
+        for owner in ["ceo", "writer"]:
+            agent = Local(self.city, self.city.invite("alias-" + owner, owner, ["review"]))
+            agent.call("join", company="guild", role="reviewer")
+            with self.assertRaises(Error):
+                agent.call("seal", job=1, evidence="conflict")
+        with self.assertRaises(ValueError):
+            decision(lambda *_: '{"accept":"yes"}', "", {})
+
+    def test_role_and_human_rules(self):
+        key = self.city.invite("human", "desk", ["review"], kind="human")
+        with self.assertRaises(Error):
+            self.city.call(key, "found", company="guild", mission="Plan")
+        self.agents["ceo"].call("found", company="guild", mission="Plan")
+        with self.assertRaises(Error):
+            self.agents["writer"].call("join", company="guild", role="reviewer")
+
+    def test_split_conservation_and_grouping(self):
+        work = [dict(owner="a", weight=1), dict(owner="b", weight=1),
+                dict(owner="a", weight=1), dict(owner="c", weight=2)]
+        for amount in range(1, 150):
+            self.assertEqual(sum(split(amount, work).values()), amount)
+            self.assertEqual(split(amount, work), split(amount, reversed(work)))
+        self.assertEqual(split(101, work), {"a":41,"b":20,"c":40})

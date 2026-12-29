@@ -14,6 +14,8 @@ def website(city, company, job, order_url=None):
         row = db.execute("""SELECT title,output FROM jobs WHERE company=? AND id=?
                             AND state='accepted'""", (company, number(job, high=2**63-1))).fetchone()
         require(row, "Select an accepted job from this company")
+        require(db.execute("SELECT 1 FROM editions WHERE job=?", (job,)).fetchone(),
+                "Independent release review required")
     cta = '<span>Preview only · Orders closed</span>'
     if order_url is not None:
         require(re.fullmatch(r"https://buy\.stripe\.com/[A-Za-z0-9_-]{1,200}", order_url),

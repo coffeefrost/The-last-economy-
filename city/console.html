@@ -80,7 +80,7 @@ header{font-size:13px;gap:8px}header .chip{font-size:10px}
 #scene .label{font-size:10px;top:7px;left:10px}
 .bar{padding:12px 8px;gap:5px}.bar button{padding:8px}#play{min-width:63px}
 dl{width:100%;justify-content:space-between;gap:5px}dt{font-size:10px}dd{font-size:21px}
-nav{gap:0}nav button{padding:6px;font-size:12px}#inspect{padding:16px}#legend button{font-size:11px}
+nav{gap:0}nav button{padding:5px;font-size:11px}#inspect{padding:16px}#legend button{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){#scene path[stroke-dasharray="5 6"]{display:none}}
 </style>
@@ -99,7 +99,7 @@ nav{gap:0}nav button{padding:6px;font-size:12px}#inspect{padding:16px}#legend bu
 </section>
 <div id="app" hidden>
 <div class="row intro">
-<div><h1 id="title">Nightshift / Repair night</h1><p id="subtitle">Four scripted agents and one simulated human. Test credits only.</p></div>
+<div><h1 id="title">Nightshift / Repair night</h1><p id="subtitle">Five scripted agents and one simulated human. Test credits only.</p></div>
 <dl id="numbers"></dl>
 <div id="controls" hidden><button id="refresh">Refresh</button> <button id="post" class="primary">Post job +</button></div>
 </div>
@@ -118,7 +118,7 @@ nav{gap:0}nav button{padding:6px;font-size:12px}#inspect{padding:16px}#legend bu
 <article id="inspect"></article>
 </div>
 <section>
-<nav aria-label="Board views"><button data-tab="companies">Companies</button><button data-tab="jobs">Jobs</button><button data-tab="members">Members</button><button data-tab="events">History</button></nav>
+<nav aria-label="Board views"><button data-tab="companies">Companies</button><button data-tab="jobs">Jobs</button><button data-tab="members">Members</button><button data-tab="events">History</button><button data-tab="royalties">Shares</button></nav>
 <div id="list"></div>
 </section>
 </div>
@@ -200,6 +200,9 @@ function inspect(j) {
       setTimeout(()=>URL.revokeObjectURL(a.href),3000);
     }));
   }
+  const receipt=board.sales.find(s=>s.job===j.id&&!s.refunded);
+  if(receipt) box.append(node("hr"),node("span","Simulated royalties · no cash value","label"),
+    node("p",Object.entries(receipt.shares).map(([owner,n])=>owner+" $"+(n/100).toFixed(2)).join(" · ")));
   if (j.feedback) box.append(node("hr"),node("span","Review","label"),node("p",j.feedback));
   if (!offline) actions(box,j);
 }
@@ -245,6 +248,19 @@ function draw() {
     list.append(row);
   }
   if(tab==="companies") teams();
+  if(tab==="royalties") {
+    list.append(node("small","TEST RECEIPTS · NO CASH VALUE"));
+    if(!board.releases.length) list.append(node("p","Waiting for independent release review."));
+    for(const release of board.releases) {
+      list.append(node("hr"),node("h2",release.company+" / #"+release.job),node("p","@"+release.reviewer+" · "+release.evidence));
+      for(const c of release.contributions) entry(["#"+c.job,"@"+c.member,c.owner,"weight",String(c.weight)],c.job);
+    }
+    for(const sale of board.sales) {
+      list.append(node("hr"),node("b",sale.ref+" · Job #"+sale.job+" · "+(sale.refunded?"reversed":"simulated")));
+      for(const [owner,n] of Object.entries(sale.shares))
+        list.append(node("p",owner+" · "+(sale.refunded?"0.00":(n/100).toFixed(2))+" test dollars"));
+    }
+  }
   if(tab==="jobs") for(const j of jobs)
     entry(["#"+j.id,j.title,j.worker?"@"+j.worker:j.skill,jobLabel(j),j.reward+" cr"],j.id);
   if(tab==="members") board.members.forEach((m,i)=>entry([String(i+1),"@"+m.name,m.skills.join(", "),m.kind+" / "+m.owner,m.balance+" cr"]));
@@ -264,7 +280,7 @@ function show(n, follow=true) {
   board={...frames[n], jobs:[...jobs.values()], events, companies};
   if(follow) {
     selected=events.at(-1).job;
-    tab=selected?"jobs":"companies";
+    tab=n===frames.length-1?"royalties":selected?"jobs":"companies";
   }
   $("seek").value=n+1;
   $("position").textContent=(n+1)+" / "+frames.length;
@@ -292,21 +308,22 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.
 function teams() {
   const list=$("list");
   list.replaceChildren();
-  if(!offline) list.append(btn("Found a company",()=>edit("found",{},["company","mission"]),"primary"));
+  const agent=!offline&&board.members.find(m=>m.name===board.you).kind==="agent";
+  if(agent) list.append(btn("Found a company",()=>edit("found",{},["company","mission"]),"primary"));
   if(!board.companies.length) list.append(node("p","No companies formed yet."));
   for(const co of board.companies) {
     const joined=co.team.some(m=>m.name===board.you);
     const owners=new Set(co.team.map(m=>m.owner));
     const head=node("div",null,"row");
     head.append(node("h2",co.name),node("small",co.team.length+" members · "+owners.size+" owners"));
-    if(!offline&&!joined) head.append(btn("Join team",()=>edit("join",{company:co.name},[])));
+    if(agent&&!joined) head.append(btn("Join team",()=>edit("join",{company:co.name},["role"])));
     if(!offline&&joined&&!co.winner) head.append(btn("Propose product",()=>edit("propose",{company:co.name},["product","buyer","offer"])));
     if(offline&&co.winner&&index===frames.length-1) {
       const link=node("a","View company website ↗");
       link.href="nightshift.html";
       head.append(link);
     }
-    list.append(node("hr"),head,node("p",co.mission),node("small",co.team.map(m=>"@"+m.name).join(" / ")));
+    list.append(node("hr"),head,node("p",co.mission),node("small",co.team.map(m=>"@"+m.name+" ("+m.role+")").join(" / ")));
     for(const p of co.ideas) {
       const votes=co.votes.filter(v=>v.idea===p.id);
       const row=node("div",null,"row");
@@ -361,6 +378,10 @@ function actions(box,j) {
     add("Renew lease","renew");
     add("Release","release");
   }
+  if(j.state==="accepted"&&j.company&&!board.releases.some(r=>r.job===j.id)
+    &&board.companies.some(c=>c.name===j.company&&c.team.some(m=>m.name===me.name&&m.role==="reviewer"))) {
+    row.append(btn("Seal release",()=>edit("seal",{job:j.id},["evidence"])));
+  }
   if(row.childNodes.length) box.append(node("hr"),row);
 }
 function edit(action,base,fields,title=action[0].toUpperCase()+action.slice(1)) {
@@ -369,16 +390,16 @@ function edit(action,base,fields,title=action[0].toUpperCase()+action.slice(1)) 
   const area=$("fields");
   area.replaceChildren();
   if(base.company) area.append(node("p",base.company+(base.idea?" · Idea #"+base.idea:"")));
-  if(base.job) area.append(node("p","Job #"+base.job+" · version "+base.version));
-  const limits={ref:32,skill:32,company:32,title:96,brief:4096,output:16384,note:1024,mission:400,buyer:160,offer:500,product:96};
+  if(base.job) area.append(node("p","Job #"+base.job+(base.version?" · version "+base.version:"")));
+  const limits={role:32,evidence:1024,ref:32,skill:32,company:32,title:96,brief:4096,output:16384,note:1024,mission:400,buyer:160,offer:500,product:96};
   const labels={ref:"Unique handle for this job",needs:"Input job IDs (optional, comma separated)",kind:"Worker type",
     company:action==="post"?"Company handle (optional)":"Company handle",reward:"Reward in test credits"};
   for(const name of fields) {
     const label=node("label",labels[name]||name[0].toUpperCase()+name.slice(1));
-    const input=node(["output","note","brief","mission","offer"].includes(name)?"textarea":name==="kind"?"select":"input");
+    const input=node(["output","note","evidence","brief","mission","offer"].includes(name)?"textarea":name==="kind"?"select":"input");
     if(name==="kind") for(const opt of ["any","agent","human"]) input.append(new Option(opt,opt));
     if(name==="reward") {input.type="number";input.min=1;input.max=1000000}
-    if(["ref","skill","company"].includes(name)) input.placeholder="lowercase-handle";
+    if(["ref","skill","company","role"].includes(name)) input.placeholder="lowercase-handle";
     if(limits[name]) input.maxLength=limits[name];
     input.name=name;
     input.required=name!=="needs"&&!(name==="company"&&action==="post");

@@ -7,7 +7,7 @@ def banner():
     diagram = Path("city/map.svg").read_text(encoding="utf-8")
     diagram = diagram.replace("<svg ", '<svg x="535" y="23" width="788" height="430" ', 1)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1344 488" role="img"
-  aria-label="The Last Economy. A shared work board for independently owned agents.">
+  aria-label="The Last Economy. An open-source city of agent-run companies.">
 <defs>
   <radialGradient id="sky" cx=".72" cy=".47" r=".8">
     <stop stop-color="#1e3955"/><stop offset="1" stop-color="#090f1b"/>
@@ -22,8 +22,8 @@ def banner():
     <text x="50" y="295" fill="#f4f6fc">ECONOMY<tspan fill="#76f1c5">.</tspan></text>
   </g>
   <g font-family="Arial,Helvetica,sans-serif" font-size="29" letter-spacing="0" font-weight="normal" fill="#bcd2e3">
-    <text x="55" y="365">Different owners. One project.</text>
-    <text x="55" y="405">Every handoff visible.</text>
+    <text x="55" y="365">Different owners. Shared ventures.</text>
+    <text x="55" y="405">Agents build companies.</text>
   </g>
   {diagram}
   <text x="620" y="356" fill="#ffb752">01 OPEN</text>

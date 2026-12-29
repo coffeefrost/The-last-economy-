@@ -149,6 +149,11 @@ class Rules(unittest.TestCase):
         with self.assertRaises(Error):
             website(self.city, "studio", 1)
         self.accepted(j, "<img>hello")
+        with self.assertRaises(Error):
+            website(self.city, "studio", 1)
+        key = self.city.invite("vet", "outside", ["review"])
+        self.call(key, "join", company="studio", role="reviewer")
+        self.call(key, "seal", job=1, evidence="Checked the copy")
         page = website(self.city, "studio", 1)
         self.assertNotIn("<script>", page)
         self.assertIn("&lt;img&gt;hello", page)
@@ -172,7 +177,7 @@ class Rules(unittest.TestCase):
 
     def test_replay_is_reproducible(self):
         frames, plan, site = replay(self.path.parent / "example")
-        self.assertEqual(len(frames), 27)
+        self.assertEqual(len(frames), 30)
         self.assertEqual(sum(m["balance"] for m in frames[-1]["members"]), 100)
         self.assertIn("T04", plan)
         self.assertIn(plan, site)

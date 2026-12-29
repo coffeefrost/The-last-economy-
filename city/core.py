@@ -8,7 +8,7 @@ import secrets
 import sqlite3
 import time
 
-from . import companies
+from . import companies, royalties
 
 
 class Error(Exception):
@@ -75,6 +75,7 @@ CREATE INDEX IF NOT EXISTS leases ON jobs(state,deadline);
 LEASE = 900
 FIELDS = {
     **companies.FIELDS,
+    "seal": ({"job", "evidence"}, set()),
     "feed": (set(), {"after"}),
     "board": (set(), set()),
     "post": ({"title", "brief", "skill", "reward", "ref"}, {"kind", "needs", "company"}),
@@ -91,7 +92,7 @@ class City:
     def __init__(self, path, clock=time.time):
         self.path, self.clock = path, clock
         with closing(sqlite3.connect(path)) as db:
-            db.executescript(SCHEMA + companies.SCHEMA)
+            db.executescript(SCHEMA + companies.SCHEMA + royalties.SCHEMA)
 
     @contextmanager
     def transaction(self):
@@ -144,6 +145,8 @@ class City:
             for row in db.execute("SELECT * FROM jobs WHERE state='active' AND deadline<=?",
                                   (now,)).fetchall():
                 self.release(db, row, "expired")
+            if action == "seal":
+                return royalties.seal(self, db, me, **data)
             if action in companies.FIELDS:
                 return companies.act(self, db, me, action, data)
             if action == "feed":
@@ -171,7 +174,7 @@ class City:
         events = [dict(r) for r in db.execute("SELECT * FROM events ORDER BY seq")]
         teams = [companies.profile(db, r) for r in db.execute("SELECT * FROM companies ORDER BY rowid")]
         return dict(you=me["name"], now=now, members=members, jobs=jobs,
-                    events=events, companies=teams)
+                    events=events, companies=teams, **royalties.records(db))
 
     def feed(self, db, me, after=0):
         # Poll the first page again to catch releases and newly satisfied dependencies.

@@ -8,6 +8,7 @@ from .client import Client
 from .core import City, Error, FIELDS
 from .demo import demo
 from .server import serve
+from .royalties import simulate
 from .site import website
 
 
@@ -33,6 +34,11 @@ def main():
     export.add_argument("company")
     export.add_argument("--job", type=int, required=True)
     export.add_argument("--order-url", help="Optional operator-supplied Stripe Payment Link")
+    sale = commands.add_parser("sale", help="Record a simulated net receipt")
+    sale.add_argument("ref")
+    sale.add_argument("--job", type=int, required=True)
+    sale.add_argument("--cents", type=int, required=True)
+    commands.add_parser("refund", help="Reverse a simulated receipt").add_argument("ref")
     args = parser.parse_args()
     if args.command == "demo":
         demo(args.out)
@@ -50,6 +56,10 @@ def main():
         if args.command == "invite":
             print(city.invite(args.name, args.owner, args.skills.split(","), args.credits,
                               "human" if args.human else "agent"))
+        elif args.command == "sale":
+            print("Simulated shares in cents", simulate(city, args.ref, args.job, args.cents))
+        elif args.command == "refund":
+            print("Simulated reversal in cents", simulate(city, args.ref, refund=True))
         elif args.command == "export":
             html = website(city, args.company, args.job, args.order_url)
             path = Path("out") / args.company / "index.html"

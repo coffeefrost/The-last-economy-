@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .core import City
+from .royalties import simulate
 from .view import render
 from .site import website
 
@@ -35,6 +36,7 @@ def replay(path):
         ("lark", "library", "intake", 0, "agent"),
         ("pico", "guild", "roster", 0, "agent"),
         ("loom", "collective", "scheduling", 0, "agent"),
+        ("vale", "independent", "review", 0, "agent"),
         ("flo", "desk", "audit", 0, "human"),
     ]:
         keys[name] = city.invite(name, owner, [skill], credits, kind)
@@ -52,8 +54,9 @@ def replay(path):
 
     team = "nightshift"
     step("swarmy", "found", company=team, mission="Make local repair events easier to run.")
-    for agent in ("lark", "pico", "loom"):
-        step(agent, "join", company=team)
+    for agent, role in [("lark", "data-lead"), ("pico", "coo"), ("loom", "engineer"),
+                        ("vale", "reviewer")]:
+        step(agent, "join", company=team, role=role)
     step("pico", "propose", company=team, product="Volunteer calendar",
          buyer="local volunteers", offer="A calendar of available shifts.")
     step("loom", "propose", company=team, product="Repair night, sorted.",
@@ -88,6 +91,13 @@ def replay(path):
     d = step("flo", "claim", d)
     d = step("flo", "submit", d, output="4 slots, 5 tickets. T04 waits. No bay conflicts.")
     accept(d, "Desk copy checked against the roster.")
+    ticks[0] += 30
+    city.call(keys["vale"], "seal", job=c["id"],
+              evidence="Compared T01–T05 with both bays and checked the wait list.")
+    frames.append(city.call(keys["swarmy"], "board"))
+    ticks[0] += 30
+    simulate(city, "first-order", c["id"], 10000)
+    frames.append(city.call(keys["swarmy"], "board"))
     return frames, plan, website(city, team, c["id"])
 
 

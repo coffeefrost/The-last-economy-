@@ -13,7 +13,7 @@ def render(frames=None):
         count, previous, teams = 0, {}, []
         for frame in frames:
             changed = [j for j in frame["jobs"] if previous.get(j["id"]) != j]
-            replay.append(dict(now=frame["now"], members=frame["members"], jobs=changed,
+            replay.append(dict(now=frame["now"], releases=frame["releases"], sales=frame["sales"], members=frame["members"], jobs=changed,
                                events=frame["events"][count:]))
             if teams != frame["companies"]:
                 teams = frame["companies"]

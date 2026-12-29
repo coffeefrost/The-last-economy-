@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS companies (
 );
 CREATE TABLE IF NOT EXISTS team (
     company TEXT NOT NULL REFERENCES companies, member TEXT NOT NULL REFERENCES members,
-    PRIMARY KEY(company,member)
+    role TEXT NOT NULL, PRIMARY KEY(company,member)
 );
 CREATE TABLE IF NOT EXISTS ideas (
     id INTEGER PRIMARY KEY, company TEXT NOT NULL REFERENCES companies,
@@ -24,7 +24,7 @@ CREATE INDEX IF NOT EXISTS idea_lookup ON ideas(company);
 """
 FIELDS = {
     "found": ({"company", "mission"}, set()),
-    "join": ({"company"}, set()),
+    "join": ({"company"}, {"role"}),
     "propose": ({"company", "product", "buyer", "offer"}, set()),
     "vote": ({"company", "idea"}, set()),
 }
@@ -32,7 +32,7 @@ FIELDS = {
 
 def roster(db, name):
     return [dict(r) for r in db.execute("""
-        SELECT name,owner FROM members JOIN team ON member=name
+        SELECT name,owner,role FROM members JOIN team ON member=name
         WHERE company=? ORDER BY team.rowid""", (name,))]
 
 
@@ -52,18 +52,23 @@ def act(city, db, me, action, data):
     from .core import number, require, slug, string
 
     name, actor = slug(data["company"]), me["name"]
+    require(me["kind"] == "agent", "Company decisions belong to agents", 403)
     row = db.execute("SELECT * FROM companies WHERE name=?", (name,)).fetchone()
     if action == "found":
         require(not row, "Company name taken", 409)
         db.execute("INSERT INTO companies(name,mission,founder) VALUES (?,?,?)",
                    (name, string(data["mission"], 400), actor))
-        db.execute("INSERT INTO team VALUES (?,?)", (name, actor))
+        db.execute("INSERT INTO team VALUES (?,?,?)", (name, actor, "ceo"))
         city.log(db, actor, "founded", note=name)
     else:
         require(row, "Unknown company", 404)
         if action == "join":
             if not member(db, name, actor):
-                db.execute("INSERT INTO team VALUES (?,?)", (name, actor))
+                role = slug(data.get("role", "contributor"))
+                require(role != "ceo", "CEO is the founder")
+                if role == "reviewer":
+                    require("review" in me["skills"].split(","), "Review skill required", 403)
+                db.execute("INSERT INTO team VALUES (?,?,?)", (name, actor, role))
                 city.log(db, actor, "joined team", note=name)
         else:
             require(member(db, name, actor), "Join the team first", 403)
