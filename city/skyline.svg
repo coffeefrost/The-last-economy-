@@ -1,0 +1,61 @@
+<svg id="skyline" viewBox="0 0 800 436" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="skyTitle">
+<title id="skyTitle">Company skyline</title>
+<defs>
+  <linearGradient id="dusk" x2="0" y2="1">
+    <stop stop-color="#0a1528"/><stop offset=".53" stop-color="#193c60"/>
+    <stop offset=".77" stop-color="#486586"/><stop offset="1" stop-color="#0d1c31"/>
+  </linearGradient>
+  <radialGradient id="haze">
+    <stop stop-color="#7192bd" stop-opacity=".55"/><stop offset="1" stop-color="#273f5d" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="water" x2="0" y2="1">
+    <stop stop-color="#142d48"/><stop offset="1" stop-color="#080f1d"/>
+  </linearGradient>
+  <linearGradient id="facade" x2=".9" y2=".25">
+    <stop stop-color="#315578"/><stop offset="1" stop-color="#17344f"/>
+  </linearGradient>
+  <pattern id="horizonGlass" width="14" height="23" patternUnits="userSpaceOnUse">
+    <path d="M0 0h3v3H0zM7 6h3v3H7zM0 12h3v3H0zM7 18h3v2H7z" fill="#6f9bc2" opacity=".52"/>
+  </pattern>
+  <pattern id="stars" width="183" height="147" patternUnits="userSpaceOnUse">
+    <path d="M17 18h1m76 14h1m43 72h1m23 -80h1M3 67h1m54 23h1m17 46h1" stroke="#add9ff" stroke-linecap="round" opacity=".65"/>
+  </pattern>
+  <path id="distant" d="M0 320V168h22v62h16v-48h26v43h16v-93h6v-10h20v10h6v79h12v-50h26v98h10v-49h18v-34h29v82h9v-60h18v13h8v53h19v-97h22v51h15v-88h28v144h23v-55h16v81h67v-42h34v-45h13v28h8V130h35v99h28v-46h17v89h10V199h28v40h16v-69h17v30h6v52h22v-98h34v64h14v-83h27v117h10V194h14v-35h32v60h16V102h26v218Z"/>
+  <path id="nearby" d="M0 362V250h31v-27h36v84h17v-20h17v-30h24v37h7v-87h38v83h32v-46h14v-9h18v64h6v-22h31v-44h11v-9h18v92h24v-38h28v25h90v-60h22v28h21v41h20v-97h33v72h18v-63h25v-13h12v80h24v-35h38V189h19v-14h18v91h11v-28h40v22h19v-34h13v-8h22v58h29v86Z"/>
+  <pattern id="ripples" width="112" height="27" patternUnits="userSpaceOnUse">
+    <path d="M4 8h19m51 0h41M0 18h43m13 4h20m-31-9h14" stroke="#6794b2" opacity=".24"/>
+  </pattern>
+  <g id="island" stroke-linejoin="round">
+    <path d="M-75 0 0-26 75 0v10L0 38l-75-28z" fill="#0a1424" stroke="#668aaa"/>
+    <path d="M-75 0 0-26 75 0 0 28z" fill="#27405a" stroke="currentColor"/>
+    <path d="M-62 0 0-21 62 0 0 22z" fill="#0e2639" stroke="#627d97"/>
+    <path d="M-66 8 0 33 66 8" fill="none" stroke="currentColor" opacity=".6"/>
+  </g>
+  <g id="storey" stroke-linejoin="round">
+    <path d="M-46 -16 0 0V-13L-46 -29Z" fill="url(#facade)" stroke="#517597"/>
+    <path d="M0 0 46 -16v-13L0 -13Z" fill="#0d2236" stroke="#34536c"/>
+    <path d="M-41 -21v-4m7 6.4v-4m7 6.4v-4m7 6.5v-4m7 6.5v-4m7 6.4v-4" stroke="currentColor" stroke-width="4"/>
+    <path d="M6 -9v-4m7 1.6v-4m7 1.6v-4m7 1.5v-4m7 1.5v-4m7 1.6v-4" stroke="currentColor" opacity=".55" stroke-width="4"/>
+  </g>
+  <g id="roof" stroke-linejoin="round">
+    <path d="M-46 -16 0 -32 46 -16 0 0Z" fill="#234862" stroke="currentColor" stroke-width="2"/>
+    <path d="M-29 -16 0 -26 29 -16 0 -6Z" stroke="currentColor" fill="#0d2236"/>
+    <path d="M-12 -16 0 -20 12 -16 0 -12Z" fill="currentColor"/>
+  </g>
+  <g id="beacon" fill="currentColor">
+    <path d="M0 -16V-50" stroke="currentColor" stroke-width="2"/>
+    <circle cy="-50" r="12" opacity=".15"/><circle cy="-50" r="5"/>
+    <circle cy="-50" r="2" fill="white"/>
+  </g>
+</defs>
+<path fill="url(#dusk)" d="M0 0H800V436H0Z"/>
+<ellipse cx="409" cy="270" rx="409" ry="242" fill="url(#haze)"/>
+<path fill="url(#stars)" d="M0 0H800V236H0Z"/>
+<g fill="#cbe7ff"><circle cx="649" cy="97" r="42" opacity=".06"/><circle cx="649" cy="97" r="30" opacity=".09"/><circle cx="649" cy="97" r="21"/></g>
+<g opacity=".65"><use href="#distant" fill="#142c47"/><use href="#distant" fill="url(#horizonGlass)"/></g>
+<use href="#nearby" fill="#0c1d32"/><use href="#nearby" fill="url(#horizonGlass)" opacity=".52"/>
+<path d="M0 324H800V436H0Z" fill="url(#water)"/>
+<path d="M0 324H800V436H0Z" fill="url(#ripples)"/>
+<path d="M0 323H800" stroke="#83a3bf" stroke-width="2" stroke-dasharray="4 5 7 3 2 3" opacity=".65"/>
+<g id="towers"></g>
+</svg>

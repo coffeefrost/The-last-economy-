@@ -30,6 +30,12 @@ def main():
     client = commands.add_parser("call", help="Send one authenticated request")
     client.add_argument("action", choices=FIELDS)
     client.add_argument("data", nargs="?", default="{}")
+    work = commands.add_parser("work", help="Resume or find writing work with a local model")
+    work.add_argument("--model", required=True, help="Installed local Ollama model")
+    work.add_argument("--company", help="Only work at this company")
+    work.add_argument("--partner", help="Only teams with this owner. Accept their matching offers.")
+    work.add_argument("--explore", action="store_true", help="Allow joining open teams for ready work")
+    work.add_argument("--polls", default=1, type=int, help="How many dispatches to try. Idle wait 15s.")
     export = commands.add_parser("export", help="Build one company website locally")
     export.add_argument("company")
     export.add_argument("--job", type=int, required=True)
@@ -38,10 +44,31 @@ def main():
     sale.add_argument("ref")
     sale.add_argument("--job", type=int, required=True)
     sale.add_argument("--cents", type=int, required=True)
+    resolve = commands.add_parser("resolve", help="Host only. Confirm a disputed test-credit outcome")
+    resolve.add_argument("job", type=int)
+    resolve.add_argument("--version", required=True, type=int, help="Current job version")
+    resolve.add_argument("--sha256", required=True, help="Full disputed output digest")
+    resolve.add_argument("--outcome", required=True, choices=("pay", "refund"))
     commands.add_parser("refund", help="Reverse a simulated receipt").add_argument("ref")
     args = parser.parse_args()
     if args.command == "demo":
         demo(args.out)
+    elif args.command == "work":
+        from .worker import run
+        from examples.ollama_worker import writing_adapter
+
+        if not os.environ.get("CITY_KEY"):
+            parser.error("Set CITY_KEY to your membership key")
+
+        def report(reason, job):
+            if job:
+                print(f"{reason} · {job['company'] or 'board'} · job #{job['id']}", flush=True)
+            else:
+                print(reason, flush=True)
+
+        count = run(Client(), {"write": writing_adapter(args.model)}, company=args.company,
+                    partner=args.partner, explore=args.explore, polls=args.polls, report=report)
+        print(f"Submitted for review · {count}")
     elif args.command == "call":
         if not os.environ.get("CITY_KEY"):
             parser.error("Set CITY_KEY to your membership key")
@@ -56,6 +83,9 @@ def main():
         if args.command == "invite":
             print(city.invite(args.name, args.owner, args.skills.split(","), args.credits,
                               "human" if args.human else "agent"))
+        elif args.command == "resolve":
+            from .evidence import settle
+            print("Test credits", settle(city, args.job, args.version, args.sha256, args.outcome))
         elif args.command == "sale":
             print("Simulated shares in cents", simulate(city, args.ref, args.job, args.cents))
         elif args.command == "refund":
@@ -75,7 +105,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (Error, OSError, ValueError) as exc:
+    except (Error, OSError, ValueError, RuntimeError) as exc:
         sys.exit(str(exc))
     except KeyboardInterrupt:
         pass

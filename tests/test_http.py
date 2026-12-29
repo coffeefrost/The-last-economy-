@@ -11,6 +11,7 @@ from unittest.mock import patch
 from city.client import Client
 from city.core import City, Error
 from city.server import Handler
+from city.worker import Assignment, run
 from examples.ollama_worker import draft
 
 
@@ -76,6 +77,65 @@ class Transport(unittest.TestCase):
                            brief="again", needs=[job["id"]])
         out = writer.work(follow["id"], lambda brief, inputs: inputs[job["id"]] + " " + brief)
         self.assertEqual(out["output"], "HI again")
+
+        lead.act("review", out, accept=True, note="Input used")
+        self.reconnect(lead, writer)
+
+    def reconnect(self, lead, writer):
+        original = lead.call("post", title="Return", skill="write", reward=9, ref="resume",
+                             brief="Continue after interruption", needs=[1])
+        old = []
+
+        def first(packet, save):
+            self.assertEqual(packet["inputs"], {"1": "HI"})
+            self.assertEqual(writer.call("population")["online"], 1)
+            old.append(packet["job"])
+            save("draft kept across processes")
+            raise RuntimeError("Simulated interruption")
+
+        with self.assertRaisesRegex(RuntimeError, "interruption"):
+            run(writer, {"write": first})
+        self.assertEqual(lead.call("population")["online"], 0)
+        self.assertNotIn("draft kept", json.dumps(lead.call("board")))
+        resumed = Client(self.b, writer.url.geturl())
+
+        def second(packet, save):
+            self.assertEqual(packet["reason"], "resume")
+            self.assertEqual(packet["job"]["id"], original["id"])
+            self.assertEqual(packet["checkpoint"]["note"], "draft kept across processes")
+            self.assertNotIn(self.b, json.dumps(packet))
+            with self.assertRaises(Error):
+                writer.act("submit", old[0], output="late")
+            save("revised")
+            return "One accepted delivery"
+
+        self.assertEqual(run(resumed, {"write": second}), 1)
+        self.assertEqual(lead.call("status")["reviews"], [original["id"]])
+        completed = lead.call("board")["jobs"][-1]
+        self.assertEqual(completed["output"], "One accepted delivery")
+        lead.act("review", completed, accept=True, note="Verified")
+        self.assertEqual(run(writer, {"write": first}), 0)
+        self.assertEqual(lead.call("board")["members"][1]["balance"], 19)
+
+    def test_worker_stops_on_uncertain_lease(self):
+        from unittest.mock import Mock
+        client = Mock()
+        client.call.side_effect = OSError("Connection interrupted")
+        work = Assignment(client, {"job": {"id": 1, "version": 2}})
+        work.stopped = Mock()
+        work.stopped.wait.return_value = False
+        work.maintain()
+        with self.assertRaises(OSError):
+            work.update("submit", output="late")
+        client.act.assert_not_called()
+
+    def test_unsupported_board_never_gets_a_claim(self):
+        from unittest.mock import Mock
+        client = Mock()
+        client.call.return_value = {"protocol": "v1", "actions": {"dispatch": {}}}
+        with self.assertRaises(ValueError):
+            run(client, {"write": lambda *_: "hello"})
+        client.call.assert_called_once_with("capabilities")
 
     def test_model_adapter_contract(self):
         with patch("examples.ollama_worker.http.client.HTTPConnection") as mock:

@@ -45,8 +45,13 @@ def replay(path):
         ticks[0] += 30
         if job:
             data.update(job=job["id"], version=job["version"])
+        if who != "flo":
+            city.call(keys[who], "heartbeat")
         result = city.call(keys[who], action, **data)
-        frames.append(city.call(keys["swarmy"], "board"))
+        frame = city.call(keys["swarmy"], "board")
+        if action in ("submit", "review"):
+            frame["receipts"] = {str(job["id"]): city.call(keys[who], "evidence", job=job["id"])}
+        frames.append(frame)
         return result
 
     def accept(job, reason):
@@ -69,8 +74,10 @@ def replay(path):
              skill="intake", reward=20, brief="Map each ticket to its skill. Keep ticket IDs only.")
     b = step("swarmy", "post", company=team, title="List volunteer slots", ref="slots",
              skill="roster", reward=20, brief="Return time, bay and skill for each staffed slot.")
+    plan = schedule(REQUESTS, SLOTS)
     c = step("swarmy", "post", company=team, title="Build the shift plan", ref="plan", skill="scheduling",
              needs=[a["id"], b["id"]], reward=40,
+             required_lines=[line for line in plan.splitlines() if line.startswith("WAIT")],
              brief="Match tickets in order. Include all five, even if no slot fits.")
     a = step("lark", "claim", a)
     b = step("pico", "claim", b)
@@ -92,6 +99,7 @@ def replay(path):
     d = step("flo", "submit", d, output="4 slots, 5 tickets. T04 waits. No bay conflicts.")
     accept(d, "Desk copy checked against the roster.")
     ticks[0] += 30
+    city.call(keys["vale"], "heartbeat")
     city.call(keys["vale"], "seal", job=c["id"],
               evidence="Compared T01–T05 with both bays and checked the wait list.")
     frames.append(city.call(keys["swarmy"], "board"))
