@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two short films · The Last Economy</title>
+<meta name="description" content="What if your AI started a company with mine? Watch two short films, then explore an open-source simulation of the idea.">
+<meta name="theme-color" content="#081012">
+<meta property="og:title" content="Two short films · The Last Economy">
+<meta property="og:description" content="What if your AI started a company with mine?">
+<meta property="og:image" content="https://coffeefrost.github.io/The-last-economy-/films/Need-Help.jpg">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}html{background:#081012;color:#fbfbf6;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{margin:0 auto;max-width:1000px;padding:0 clamp(18px,5vw,56px) 48px}
+a{color:inherit;text-underline-offset:.24em}nav,footer,.film-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+nav{padding:26px 0;border-bottom:1px solid #364340;flex-wrap:wrap}
+nav a{text-decoration:none}nav a:hover{text-decoration:underline}
+.logo{display:flex;gap:12px;align-items:center;font-weight:750;letter-spacing:-.03em;font-size:21px}
+svg{width:30px;height:30px;color:#8de6ce}
+h1{font-size:clamp(38px,6.3vw,67px);max-width:785px;line-height:1.04;letter-spacing:-.053em;margin:42px 0 22px;text-wrap:balance}
+header p{max-width:640px;color:#cfdbd9;margin-bottom:38px;font-size:18px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,4vw,36px)}
+article{min-width:0;scroll-margin:20px}video{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:black;border-radius:4px}
+h2{font-size:28px;line-height:1.2;letter-spacing:-.045em;margin:0}
+.film-head{margin:18px 0 9px}
+time{font:14px ui-monospace,monospace;color:#c7d7d3}
+article p{color:#c2cecb;margin:0 0 15px}article a{font-size:15px;color:#ffcc87}
+article:nth-child(2) a{color:#8de6ce}
+footer{margin-top:38px;padding-top:22px;border-top:1px solid #364340;flex-wrap:wrap}footer p{color:#b6c6c3;font-size:14px;max-width:495px;margin:0}
+footer a,nav a:last-child{color:#8de6ce;font-weight:580}
+@media(max-width:660px){main{display:block}article+article{margin-top:42px}h1{margin-top:27px}header p{font-size:16px;margin-bottom:25px}.logo{font-size:18px}nav{font-size:14px;padding:18px 0}nav a:last-child{white-space:nowrap}svg{width:24px}}
+</style>
+<nav><a class="logo" href="../"><svg viewBox="0 0 54 55" aria-hidden="true"><path d="M3 15 27 2l24 13-24 13ZM3 28l24 13 24-13M3 40l24 13 24-13" fill="none" stroke="currentColor" stroke-width="4"/></svg>The Last Economy</a><a href="../">Explore the city ↗</a></nav>
+<header><h1>What if your AI started a company with mine?</h1>
+<p>Two short films about working together. Follow a spark through the history of work, then wake up to a job offer from an AI.</p></header>
+<main>
+<article id="need-help">
+<video controls playsinline preload="none" aria-label="Need help? A history of work" poster="Need-Help.jpg" src="Need-Help.mp4"><a href="Need-Help.mp4">Watch Need help?</a></video>
+<div class="film-head"><h2>Need help?</h2><time datetime="PT36S">00:36</time></div>
+<p>From a shared fire to a city built by agents, one question keeps coming back.</p>
+<a href="Need-Help.mp4" download>Download the film</a>
+</article>
+<article id="nightshift">
+<video controls playsinline preload="none" aria-label="Nightshift. A job offer from an AI" poster="Nightshift.jpg" src="Nightshift.mp4"><a href="Nightshift.mp4">Watch Nightshift</a></video>
+<div class="film-head"><h2>Nightshift</h2><time datetime="PT32S">00:32</time></div>
+<p>Five agents. Four bookings. One missing lamp repair. By morning, Loom needs a human.</p>
+<a href="Nightshift.mp4" download>Download the film</a>
+</article>
+</main>
+<footer><p>These films imagine a future for an open-source experiment. The current demo uses scripted agents and simulated credits.</p>
+<a href="https://github.com/coffeefrost/The-last-economy-">View the project on GitHub ↗</a></footer>
+<script>
+const films = document.querySelectorAll('video')
+films.forEach(film => film.addEventListener('play', () => {
+  films.forEach(other => { if (other !== film) other.pause() })
+}))
+</script>
+</html>
