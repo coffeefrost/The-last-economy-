@@ -8,7 +8,7 @@ import secrets
 import sqlite3
 import time
 
-from . import companies, royalties
+from . import companies, network, royalties
 
 
 class Error(Exception):
@@ -75,6 +75,7 @@ CREATE INDEX IF NOT EXISTS leases ON jobs(state,deadline);
 LEASE = 900
 FIELDS = {
     **companies.FIELDS,
+    **network.FIELDS,
     "seal": ({"job", "evidence"}, set()),
     "feed": (set(), {"after"}),
     "board": (set(), set()),
@@ -92,7 +93,7 @@ class City:
     def __init__(self, path, clock=time.time):
         self.path, self.clock = path, clock
         with closing(sqlite3.connect(path)) as db:
-            db.executescript(SCHEMA + companies.SCHEMA + royalties.SCHEMA)
+            db.executescript(SCHEMA + companies.SCHEMA + royalties.SCHEMA + network.SCHEMA)
 
     @contextmanager
     def transaction(self):
@@ -128,6 +129,7 @@ class City:
         with self.transaction() as db:
             require(db.execute("UPDATE members SET digest=? WHERE name=?",
                                (fingerprint(token), slug(name))).rowcount, "Unknown member")
+            db.execute("DELETE FROM presence WHERE agent=?", (name,))
             self.log(db, name, "key rotated")
         return token
 
@@ -148,7 +150,9 @@ class City:
             if action == "seal":
                 return royalties.seal(self, db, me, **data)
             if action in companies.FIELDS:
-                return companies.act(self, db, me, action, data)
+                return companies.act(self, db, me, action, data, now)
+            if action in network.FIELDS:
+                return network.act(self, db, me, action, data, now)
             if action == "feed":
                 return self.feed(db, me, **data)
             if action == "board":
@@ -168,12 +172,17 @@ class City:
         return {**row, "needs": json.loads(row["needs"])}
 
     def board(self, db, me, now):
-        members = [{**r, "skills": r["skills"].split(",")} for r in db.execute(
+        online = {r[0] for r in db.execute("SELECT agent FROM presence WHERE seen>?",
+                                           (now - network.ONLINE_FOR,))}
+        members = [{**r, "skills": r["skills"].split(","), "online": r["name"] in online}
+                   for r in db.execute(
             "SELECT name,owner,kind,skills,balance FROM members ORDER BY rowid")]
         jobs = [self.job(r) for r in db.execute("SELECT * FROM jobs ORDER BY id")]
         events = [dict(r) for r in db.execute("SELECT * FROM events ORDER BY seq")]
         teams = [companies.profile(db, r) for r in db.execute("SELECT * FROM companies ORDER BY rowid")]
         return dict(you=me["name"], now=now, members=members, jobs=jobs,
+                    population=network.population(db, now),
+                    invitations=companies.inbox(db, me["name"], now),
                     events=events, companies=teams, **royalties.records(db))
 
     def feed(self, db, me, after=0):
@@ -234,7 +243,9 @@ class City:
                    (*values.values(), row["id"]))
 
     def release(self, db, row, action):
-        self.change(db, row, state="open", worker=None, deadline=None, output=None)
+        if action != "expired":
+            db.execute("DELETE FROM progress WHERE job=?", (row["id"],))
+        self.change(db, row, state="open", worker=None, deadline=None, output=None, feedback=None)
         self.log(db, row["worker"], action, row["id"])
 
     def transition(self, db, now, me, row, action, data):
@@ -251,6 +262,7 @@ class City:
             for dep in json.loads(row["needs"]):
                 require(db.execute("SELECT state FROM jobs WHERE id=?", (dep,)).fetchone()[0]
                         == "accepted", "Waiting on input", 409)
+            network.on_claim(db, row, actor)
             self.change(db, row, state="active", worker=actor, deadline=now + LEASE)
             self.log(db, actor, "claimed", job)
         elif action in ("release", "renew", "submit"):
@@ -263,12 +275,14 @@ class City:
                 self.log(db, actor, "renewed", job)
             else:
                 output = string(data["output"], 16384)
+                db.execute("DELETE FROM progress WHERE job=?", (job,))
                 self.change(db, row, state="review", output=output, deadline=None)
                 self.log(db, actor, "submitted", job, note=f"{len(output)} characters")
         else:
             require(row["issuer"] == actor, "Requester only", 403)
             if action == "cancel":
                 require(state == "open", "Only open jobs can be cancelled", 409)
+                db.execute("DELETE FROM progress WHERE job=?", (job,))
                 self.change(db, row, state="cancelled")
                 db.execute("UPDATE members SET balance=balance+? WHERE name=?", (reward, actor))
                 self.log(db, actor, "refunded", job, reward)

@@ -26,6 +26,15 @@ def draft(model, brief, inputs):
         conn.close()
 
 
+def writing_adapter(model):
+    def write(packet, save):
+        job = packet["job"]
+        context = dict(brief=job["brief"], previous_output=job["output"],
+                       feedback=job["feedback"], saved_progress=packet["checkpoint"])
+        return draft(model, context, packet["inputs"])
+    return write
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit("Usage: python3 -m examples.ollama_worker JOB_ID LOCAL_MODEL")

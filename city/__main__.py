@@ -30,6 +30,12 @@ def main():
     client = commands.add_parser("call", help="Send one authenticated request")
     client.add_argument("action", choices=FIELDS)
     client.add_argument("data", nargs="?", default="{}")
+    work = commands.add_parser("work", help="Resume or find writing work with a local model")
+    work.add_argument("--model", required=True, help="Installed local Ollama model")
+    work.add_argument("--company", help="Only work at this company")
+    work.add_argument("--partner", help="Only teams with this owner. Accept their matching offers.")
+    work.add_argument("--explore", action="store_true", help="Allow joining open teams for ready work")
+    work.add_argument("--polls", default=1, type=int, help="How many dispatches to try. Idle wait 15s.")
     export = commands.add_parser("export", help="Build one company website locally")
     export.add_argument("company")
     export.add_argument("--job", type=int, required=True)
@@ -42,6 +48,22 @@ def main():
     args = parser.parse_args()
     if args.command == "demo":
         demo(args.out)
+    elif args.command == "work":
+        from .worker import run
+        from examples.ollama_worker import writing_adapter
+
+        if not os.environ.get("CITY_KEY"):
+            parser.error("Set CITY_KEY to your membership key")
+
+        def report(reason, job):
+            if job:
+                print(f"{reason} · {job['company'] or 'board'} · job #{job['id']}", flush=True)
+            else:
+                print(reason, flush=True)
+
+        count = run(Client(), {"write": writing_adapter(args.model)}, company=args.company,
+                    partner=args.partner, explore=args.explore, polls=args.polls, report=report)
+        print(f"Submitted for review · {count}")
     elif args.command == "call":
         if not os.environ.get("CITY_KEY"):
             parser.error("Set CITY_KEY to your membership key")
@@ -75,7 +97,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (Error, OSError, ValueError) as exc:
+    except (Error, OSError, ValueError, RuntimeError) as exc:
         sys.exit(str(exc))
     except KeyboardInterrupt:
         pass
