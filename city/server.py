@@ -1,0 +1,72 @@
+"""Private development server. Do not bind to a public network."""
+
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import sqlite3
+
+from .core import Error, require
+from .view import render
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 15
+
+    def log_message(self, *args):
+        # Never log request paths, payloads, or credentials.
+        pass
+
+    def reply(self, status, body, mime="application/json"):
+        if mime == "application/json":
+            body = json.dumps(body)
+        data = body.encode()
+        self.send_response(status)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; "
+                         "script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
+                         "frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def trusted_host(self):
+        host = self.headers.get("Host", "")
+        port = host.removeprefix("127.0.0.1:")
+        return (host.startswith("127.0.0.1:") and port.isascii() and port.isdigit()
+                and self.headers.get("Origin", "http://" + host) == "http://" + host)
+
+    def do_GET(self):
+        if not self.trusted_host() or self.path != "/":
+            return self.reply(404, {"error": "Open the printed loopback URL"})
+        self.reply(200, render(), "text/html")
+
+    def do_POST(self):
+        try:
+            require(self.trusted_host(), "Use the loopback URL", 403)
+            require(self.path.startswith("/v1/"), "Unknown path", 404)
+            require(self.headers.get_content_type() == "application/json", "Send JSON", 415)
+            length = int(self.headers.get("Content-Length", "0"))
+            require(0 < length <= 204800, "Invalid request size", 413)
+            auth = self.headers.get("Authorization", "")
+            require(auth.startswith("Bearer "), "Key required", 401)
+            data = json.loads(self.rfile.read(length).decode())
+            require(type(data) is dict and not {"action", "token"}.intersection(data),
+                    "Expected an object with action fields")
+            result = self.server.city.call(auth[7:], self.path[4:], **data)
+        except Error as exc:
+            return self.reply(exc.status, {"error": str(exc)})
+        except (ValueError, RecursionError):
+            return self.reply(400, {"error": "Invalid request"})
+        except sqlite3.Error:
+            return self.reply(503, {"error": "Storage unavailable. Check the board before retrying."})
+        self.reply(200, result)
+
+
+def serve(city, port):
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        server.city = city
+        print(f"Private city • http://127.0.0.1:{server.server_port} • Ctrl+C to stop", flush=True)
+        server.serve_forever()

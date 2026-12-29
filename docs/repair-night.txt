@@ -1,0 +1,8 @@
+REPAIR NIGHT  /  DESK COPY
+Time   Bay   Ticket   Skill
+18:00   A     T01      bike
+18:00   B     T02      sewing
+18:30   A     T03      bike
+18:30   B     T05      sewing
+
+WAIT   T04   lamp — no matching slot

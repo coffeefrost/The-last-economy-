@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 436" role="img" aria-label="Four connected districts for open jobs, active work, review and accepted deliveries">
+<defs>
+  <pattern id="lines" width="88" height="40" patternUnits="userSpaceOnUse">
+    <path d="M0 0L88 40M0 40L88 0" stroke="#7299ba" opacity=".13" fill="none"/>
+  </pattern>
+  <pattern id="windows" width="12" height="12" patternUnits="userSpaceOnUse">
+    <path d="M1 1h7v6H1z" fill="currentColor"/>
+  </pattern>
+  <linearGradient id="metal" x2="0" y2="1">
+    <stop stop-color="#456180"/><stop offset="1" stop-color="#122439"/>
+  </linearGradient>
+  <g id="block" stroke-linejoin="round">
+    <path d="M-179 0L0 81 179 0V13L0 94 -179 13Z" fill="#0d192a" stroke="#57718c"/>
+    <path d="M-179 6L0 87 179 6" fill="none" stroke="currentColor" opacity=".6"/>
+    <path d="M-179 0L0 -81 179 0 0 81Z" fill="#192f45" stroke="currentColor" stroke-width="2"/>
+    <path d="M-159 0L0 -72 159 0 0 72Z" fill="url(#lines)" stroke="#62809c"/>
+    <path d="M-135 0L0 -61 135 0 0 61Z" fill="#102135" stroke="#0a1524" stroke-width="5"/>
+    <path d="M-135 0L0 -61 135 0 0 61Z" fill="none" stroke="#768ea5" stroke-dasharray="6 6"/>
+    <path d="M-125 0L0 -57 125 0 0 57Z" fill="currentColor" opacity=".16"/>
+  </g>
+  <g id="building" stroke="#0c1828" stroke-width="1.5" stroke-linejoin="round">
+    <path d="M-36 0V-76L0 -60 36 -76V0L0 16Z" fill="url(#metal)"/>
+    <path d="M0 16V-60L36 -76V0Z" fill="#122237"/>
+    <path d="M-36 -76L0 -92 36 -76 0 -60Z" fill="currentColor"/>
+    <path d="M-27 -76L0 -88 27 -76 0 -64Z" fill="#132439" opacity=".6"/>
+    <path d="M-36 -70L0 -54 36 -70" fill="none" stroke="currentColor" stroke-width="3"/>
+    <path d="M-33 -46h32v43h-32z" transform="skewY(24) translate(0 15)" fill="url(#windows)" stroke="none" opacity=".9"/>
+    <path d="M3 -46h30v42H3z" transform="skewY(-24) translate(0 15)" fill="url(#windows)" stroke="none" opacity=".55"/>
+    <path d="M-36 -7L0 9 36 -7" fill="none" stroke="currentColor" opacity=".55"/>
+  </g>
+  <g id="mast">
+    <path d="M0 0V-33" stroke="currentColor" stroke-width="2"/>
+    <circle cy="-33" r="4" fill="currentColor"/>
+    <circle cy="-33" r="8" fill="currentColor" opacity=".18"/>
+  </g>
+  <g id="park">
+    <path d="M-3 0h6v-16h-6z" fill="#6ca7a7"/>
+    <path d="M0 -40L12 -13 0 -7 -12 -13Z" fill="#448f86" stroke="#0e2433"/>
+    <path d="M0 -40L0 -7 -12 -13Z" fill="#69d5ac"/>
+  </g>
+  <g id="lights"><use xlink:href="#mast" x="-135"/><use xlink:href="#mast" x="135"/></g>
+</defs>
+<path fill="url(#lines)" d="M0 0H800V436H0Z"/>
+<g stroke="#7797b5" fill="none">
+  <path d="M-12 132L400 319 812 132M-12 325L400 138 812 325M61 70L746 381M739 70L54 381" opacity=".45" stroke-dasharray="3 6"/>
+  <path id="track" d="M184 221L400 123 616 221 400 319Z" stroke="#0c192c" stroke-width="22"/>
+  <use xlink:href="#track" style="stroke:#597998" stroke-dasharray="3 4"/>
+</g>
+<g id="active" transform="translate(400 123)" color="#82baff">
+  <use xlink:href="#block"/><use xlink:href="#lights"/>
+  <use xlink:href="#building" transform="translate(-37 0) scale(1 .79)"/>
+  <use xlink:href="#building" transform="translate(12 -12) scale(.9 1.05)"/>
+  <use xlink:href="#building" transform="translate(53 8) scale(.9 .6)"/>
+  <use xlink:href="#building" transform="translate(-4 27) scale(1.16 .55)"/>
+  <use xlink:href="#park" x="-86" y="3"/>
+</g>
+<g id="open" transform="translate(184 221)" color="#ffb752">
+  <use xlink:href="#block"/><use xlink:href="#lights"/>
+  <use xlink:href="#building" transform="translate(-39 -6) scale(1 .74)"/>
+  <use xlink:href="#building" transform="translate(23 -8) scale(1.13 1.18)"/>
+  <use xlink:href="#mast" x="23" y="-98"/>
+  <use xlink:href="#building" transform="translate(-18 22) scale(1.2 .5)"/>
+  <use xlink:href="#park" x="80" y="8"/><use xlink:href="#park" x="62" y="18"/>
+</g>
+<g id="review" transform="translate(616 221)" color="#ff856c">
+  <use xlink:href="#block"/><use xlink:href="#lights"/>
+  <use xlink:href="#building" transform="translate(47 -5) scale(.9 .87)"/>
+  <use xlink:href="#building" transform="translate(-12 -6) scale(1.15 1.48)"/>
+  <use xlink:href="#mast" x="-12" y="-119"/>
+  <use xlink:href="#building" transform="translate(15 22) scale(1 .55)"/>
+  <use xlink:href="#park" x="-68" y="14"/><use xlink:href="#park" x="-85" y="6"/>
+</g>
+<g id="accepted" transform="translate(400 319)" color="#62efc2">
+  <use xlink:href="#block"/><use xlink:href="#lights"/>
+  <use xlink:href="#building" transform="translate(0 -15) scale(1.25 1.1)"/>
+  <use xlink:href="#building" transform="translate(-53 6) scale(.91 .67)"/>
+  <use xlink:href="#building" transform="translate(53 6) scale(.91 .67)"/>
+  <use xlink:href="#building" transform="translate(0 29) scale(1.05 .58)"/>
+  <use xlink:href="#park" x="90" y="4"/><use xlink:href="#park" x="-90" y="4"/>
+</g>
+<g fill="none" stroke="#aad8f9" stroke-width="3" stroke-linecap="round">
+  <path d="M271 176l42 -19m174 0 42 19m-258 90 42 19m174 0 42 -19" stroke-dasharray="5 6">
+    <animate attributeName="stroke-dashoffset" values="22;0" dur="1.6s" repeatCount="indefinite"/>
+  </path>
+</g>
+</svg>
