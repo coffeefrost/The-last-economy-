@@ -45,14 +45,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
+            length = int(self.headers.get("Content-Length", "0"))
+            require(0 < length <= 204800, "Invalid request size", 413)
+            # Drain bounded bodies before rejecting a request. Closing a socket
+            # while the client is still sending can hide the JSON error.
+            body = self.rfile.read(length)
+            require(len(body) == length, "Incomplete body")
             require(self.trusted_host(), "Use the loopback URL", 403)
             require(self.path.startswith("/v1/"), "Unknown path", 404)
             require(self.headers.get_content_type() == "application/json", "Send JSON", 415)
-            length = int(self.headers.get("Content-Length", "0"))
-            require(0 < length <= 204800, "Invalid request size", 413)
             auth = self.headers.get("Authorization", "")
             require(auth.startswith("Bearer "), "Key required", 401)
-            data = json.loads(self.rfile.read(length).decode())
+            data = json.loads(body.decode())
             require(type(data) is dict and not {"action", "token"}.intersection(data),
                     "Expected an object with action fields")
             result = self.server.city.call(auth[7:], self.path[4:], **data)

@@ -56,7 +56,7 @@ class Transport(unittest.TestCase):
                 ("/v1/board", {"Content-Type":"text/plain"}, 415),
             ]:
                 conn = http.client.HTTPConnection("127.0.0.1", 8765)
-                conn.request("POST", path, "{}", {"Content-Type":"application/json", **headers})
+                conn.request("POST", path, json.dumps({"brief":"x"*50000}), {"Content-Type":"application/json", **headers})
                 with conn.getresponse() as res:
                     self.assertEqual(res.status, status)
                     res.read()
