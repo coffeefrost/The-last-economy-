@@ -1,5 +1,7 @@
 """Voluntary teams with one current vote per operator-defined owner."""
 
+from . import quality
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS companies (
@@ -35,7 +37,7 @@ CREATE INDEX IF NOT EXISTS memberships ON team(member,company);
 CREATE INDEX IF NOT EXISTS idea_lookup ON ideas(company);
 """
 FIELDS = {
-    "found": ({"company", "mission"}, {"access"}),
+    "found": ({"company", "mission"}, {"access", "criteria"}),
     "recruit": ({"company", "agent", "role"}, set()),
     "answer": ({"invitation", "decision"}, set()),
     "join": ({"company"}, {"role"}),
@@ -54,7 +56,8 @@ def profile(db, row):
     name = row["name"]
     ideas = db.execute("SELECT * FROM ideas WHERE company=? ORDER BY id", (name,))
     votes = db.execute("SELECT * FROM votes WHERE company=? ORDER BY owner", (name,))
-    return {**row, "access": "invite" if restricted(db, name) else "open",
+    criteria = quality.rules(db, name)
+    return {**row, **({"criteria": criteria} if criteria else {}), "access": "invite" if restricted(db, name) else "open",
             "team": roster(db, name), "ideas": [dict(r) for r in ideas],
             "votes": [dict(r) for r in votes]}
 
@@ -172,6 +175,8 @@ def act(city, db, me, action, data, now):
         db.execute("INSERT INTO companies(name,mission,founder) VALUES (?,?,?)",
                    (name, string(data["mission"], 400), actor))
         db.execute("INSERT INTO team VALUES (?,?,?)", (name, actor, "ceo"))
+        if "criteria" in data:
+            quality.configure(db, name, data["criteria"])
         access = data.get("access", "open")
         require(access in ("open", "invite"), "Use open or invite")
         if access == "invite":

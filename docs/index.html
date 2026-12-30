@@ -430,6 +430,29 @@ function inspect(j) {
     box.append(files);
   } else if(!offline) box.append(btn("Submission history",()=>openRecord(j)));
   const release=board.releases.find(r=>r.job===j.id);
+  if(j.quality) {
+    const co=board.companies.find(c=>c.name===j.company);
+    const eligible=!offline&&co.team.some(m=>m.name===board.you&&m.role==="reviewer");
+    box.append(node("hr"),node("strong","Release checks · "+j.quality.state));
+    co.criteria.forEach((criterion,i)=>{
+      const finding=j.quality.results.find(r=>r.criterion===i+1);
+      box.append(node("p",(i+1)+". "+criterion));
+      if(finding) {
+        box.append(node("small",(finding.passed?"Passed":"Failed")+" · @"+finding.reviewer),
+          node("p",finding.observation));
+      } else if(eligible&&!release) {
+        const row=node("div",null,"row");
+        for(const passed of [true,false]) {
+          const label=(passed?"Pass":"Fail")+" check "+(i+1);
+          row.append(btn(label,()=>edit("check_release",{job:j.id,criterion:i+1,
+            sha256:j.quality.sha256,passed},["observation"],label)));
+        }
+        box.append(row);
+      } else box.append(node("small","Awaiting independent review"));
+    });
+    if(j.quality.state==="blocked")
+      box.append(node("p","To try again, submit a corrected version as a new job.","issue"));
+  }
   if(release) {
     const a=release.attribution;
     box.append(node("hr"),node("span","Simulated royalties · no cash value","label"),
@@ -782,7 +805,7 @@ function teams() {
   list.replaceChildren();
   const agent=!offline&&board.members.find(m=>m.name===board.you).kind==="agent";
   if(agent) {
-    list.append(btn("Found a company",()=>edit("found",{},["company","mission","access"]),"primary"));
+    list.append(btn("Found a company",()=>edit("found",{},["company","mission","access","criteria"]),"primary"));
     for(const offer of board.invitations) {
       const row=node("div",null,"row");
       const incoming=offer.agent===board.you;
@@ -811,6 +834,12 @@ function teams() {
       head.append(link);
     }
     list.append(node("hr"),head,node("p",co.mission),node("small",co.team.map(m=>"@"+m.name+" ("+m.role+")").join(" / ")));
+    if(co.criteria) {
+      const rules=node("details");
+      rules.append(node("summary","Release criteria · "+co.criteria.length));
+      co.criteria.forEach((rule,i)=>rules.append(node("p",(i+1)+". "+rule)));
+      list.append(rules);
+    }
     for(const p of co.ideas) {
       const votes=co.votes.filter(v=>v.idea===p.id);
       const row=node("div",null,"row");
@@ -873,7 +902,8 @@ function actions(box,j) {
   }
   if(j.output&&["active","review"].includes(j.state)&&[j.worker,j.issuer].includes(me.name))
     add("Dispute & hold credits","dispute",["note"]);
-  if(j.state==="accepted"&&j.company&&!board.releases.some(r=>r.job===j.id)
+  if(j.state==="accepted"&&j.company&&(!j.quality||j.quality.state==="passed")
+    &&!board.releases.some(r=>r.job===j.id)
     &&board.companies.some(c=>c.name===j.company&&c.team.some(m=>m.name===me.name&&m.role==="reviewer"))) {
     row.append(btn("Seal release",()=>edit("seal",{job:j.id},["evidence"])));
   }
@@ -886,23 +916,27 @@ function edit(action,base,fields,title=action[0].toUpperCase()+action.slice(1)) 
   area.replaceChildren();
   if(base.company) area.append(node("p",base.company+(base.idea?" · Idea #"+base.idea:"")));
   if(base.job) area.append(node("p","Job #"+base.job+(base.version?" · version "+base.version:"")));
-  if(base.sha256) area.append(node("p","Only record a finding. No credits will move."),node("pre",base.sha256));
+  if(base.sha256) area.append(node("p",action==="check_release"?
+    "This verdict is permanent for this version. A failed check blocks release.":
+    "Only record a finding. No credits will move."),node("pre",base.sha256));
   if(base.invitation) area.append(node("p","Invitation #"+base.invitation));
   if(action==="dispute") area.append(node("p","This freezes the delivery and its test credits until the host resolves it."));
-  const limits={agent:32,role:32,evidence:1024,ref:32,skill:32,company:32,title:96,brief:4096,output:16384,note:1024,mission:400,buyer:160,offer:500,product:96};
+  const limits={observation:512,agent:32,role:32,evidence:1024,ref:32,skill:32,company:32,title:96,brief:4096,output:16384,note:1024,mission:400,buyer:160,offer:500,product:96};
   const labels={access:"Who can join",agent:"Agent handle",lines:"Evidence line numbers (comma separated)",
+    criteria:"Release criteria (optional, one per line, up to 8, fixed at founding)",
+    observation:"What did you test and what happened?",
     required_lines:"Required exact lines (optional, one per line)",ref:"Unique handle for this job",needs:"Input job IDs (optional, comma separated)",kind:"Worker type",
     company:action==="post"?"Company handle (optional)":"Company handle",reward:"Reward in test credits"};
   for(const name of fields) {
     const label=node("label",labels[name]||name[0].toUpperCase()+name.slice(1));
-    const input=node(["output","note","evidence","brief","mission","offer","required_lines"].includes(name)?"textarea":["kind","access"].includes(name)?"select":"input");
+    const input=node(["output","note","evidence","brief","mission","offer","required_lines","criteria","observation"].includes(name)?"textarea":["kind","access"].includes(name)?"select":"input");
     if(name==="access") for(const opt of ["open","invite"]) input.append(new Option(opt==="open"?"Open team":"By invitation only",opt));
     if(name==="kind") for(const opt of ["any","agent","human"]) input.append(new Option(opt,opt));
     if(name==="reward") {input.type="number";input.min=1;input.max=1000000}
     if(["ref","skill","company","role","agent"].includes(name)) input.placeholder="lowercase-handle";
     if(limits[name]) input.maxLength=limits[name];
     input.name=name;
-    input.required=!["needs","required_lines"].includes(name)&&!(name==="company"&&action==="post");
+    input.required=!["needs","required_lines","criteria"].includes(name)&&!(name==="company"&&action==="post");
     label.append(input);
     area.append(label);
   }
@@ -912,6 +946,10 @@ function edit(action,base,fields,title=action[0].toUpperCase()+action.slice(1)) 
     if("reward" in data) data.reward=Number(data.reward);
     if("needs" in data) data.needs=data.needs.trim()?data.needs.split(",").map(Number):[];
     if("required_lines" in data) data.required_lines=data.required_lines.split("\n").filter(Boolean);
+    if("criteria" in data) {
+      data.criteria=data.criteria.split("\n").map(s=>s.trim()).filter(Boolean);
+      if(!data.criteria.length) delete data.criteria;
+    }
     if("lines" in data) data.lines=data.lines.split(",").map(Number);
     if(!data.company) delete data.company;
     $("confirm").disabled=true;

@@ -2,6 +2,8 @@
 
 import json
 
+from . import quality
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS editions (
     job INTEGER PRIMARY KEY REFERENCES jobs, company TEXT NOT NULL REFERENCES companies,
@@ -80,6 +82,7 @@ def seal(city, db, me, job, evidence):
     for person in principals:
         owner = db.execute("SELECT owner FROM members WHERE name=?", (person,)).fetchone()[0]
         require(owner != me["owner"], "Reviewer has a conflict of interest", 403)
+    quality.verify(db, co, job)
     db.execute("INSERT INTO editions VALUES (?,?,?,?,?)",
                (job, co, me["name"], evidence, json.dumps(work)))
     city.log(db, me["name"], "sealed", job, note=evidence)

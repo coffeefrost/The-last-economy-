@@ -10,6 +10,7 @@ class SwarmGP(unittest.TestCase):
         game = swarm_gp.run()
         self.assertEqual(game, swarm_gp.run())
         self.assertEqual(game["reviewer"], "vale")
+        self.assertIn("1600 ms", game["checks"][1])
         self.assertEqual(len(game["race"]["track"]), 12)
         self.assertEqual(game["cents"], 1000)
         self.assertEqual(game["shares"], {"studio": 250, "circuit": 300, "wave": 100, "motion": 350})

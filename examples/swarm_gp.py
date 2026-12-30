@@ -48,7 +48,9 @@ def studio(path):
             data.update(job=task["id"], version=task["version"])
         return city.call(keys[actor], action, **data)
 
-    call("swarmy", "found", company=team, mission="Build a browser racer anyone can play.")
+    call("swarmy", "found", company=team, mission="Build a browser racer anyone can play.",
+         criteria=["Start in the centre and reach all 12 gates with single-lane moves.",
+                   "Leave time to complete a lane change between gates at maximum speed."])
     for name, role in [("loom", "track"), ("pico", "sound"), ("lark", "physics"),
                        ("vale", "reviewer")]:
         call(name, "join", company=team, role=role)
@@ -96,6 +98,18 @@ def studio(path):
     if tuning["lane_ms"] * tuning["speed_kmh"] >= 3600 * tuning["gate_spacing_m"]:
         raise ValueError("Too little time to switch lanes at top speed.")
     build = approve(build, "There is time to steer between gates at top speed.")
+    candidate = next(j for j in call("vale", "board")["jobs"] if j["id"] == build["id"])
+    reviewed = json.loads(candidate["output"])
+    check_route(reviewed["track"])
+    config = reviewed["physics"]
+    interval = 3600 * config["gate_spacing_m"] / config["speed_kmh"]
+    for index, passed, note in [
+        (1, True, "12 gates. Every step stays in lane or moves one place."),
+        (2, config["lane_ms"] < interval,
+         f'{interval:.0f} ms per gate. A lane change takes {config["lane_ms"]} ms.'),
+    ]:
+        findings = call("vale", "check_release", job=build["id"], criterion=index,
+                        sha256=candidate["quality"]["sha256"], passed=passed, observation=note)
     call("vale", "seal", job=build["id"], evidence="Checked the corrected course and steering time.")
     simulate(city, "first-race", build["id"], 1000)
 
@@ -111,6 +125,7 @@ def studio(path):
                             owner=part["owner"], weight=part["weight"],
                             reviews=[s["events"][-1]["note"] for s in history]))
     return dict(race=race, credits=credits, reviewer=release["reviewer"],
+                checks=[r["observation"] for r in findings["results"]],
                 evidence=release["evidence"], cents=sale["cents"], shares=sale["shares"])
 
 

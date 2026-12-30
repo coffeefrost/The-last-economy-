@@ -9,7 +9,7 @@ import sqlite3
 from threading import Lock
 import time
 
-from . import companies, evidence, network, royalties
+from . import companies, evidence, network, quality, royalties
 
 
 class Error(Exception):
@@ -77,6 +77,7 @@ CREATE INDEX IF NOT EXISTS leases ON jobs(state,deadline);
 LEASE = 900
 FIELDS = {
     **companies.FIELDS,
+    **quality.FIELDS,
     **network.FIELDS,
     **evidence.FIELDS,
     "seal": ({"job", "evidence"}, set()),
@@ -98,7 +99,7 @@ class City:
         self._transaction_lock = Lock()
         with closing(sqlite3.connect(path)) as db:
             db.executescript(SCHEMA + companies.SCHEMA + royalties.SCHEMA
-                             + network.SCHEMA + evidence.SCHEMA)
+                             + network.SCHEMA + evidence.SCHEMA + quality.SCHEMA)
             # Existing boards keep their jobs, balances and active leases.
             with db:
                 db.execute("BEGIN IMMEDIATE")
@@ -171,6 +172,8 @@ class City:
                 self.release(db, row, "expired")
             if action == "evidence":
                 return evidence.history(db, data["job"])
+            if action == "check_release":
+                return quality.record(self, db, me, now, **data)
             if action == "seal":
                 return royalties.seal(self, db, me, **data)
             if action in companies.FIELDS:
@@ -205,6 +208,7 @@ class City:
         jobs = [self.job(r) for r in db.execute("SELECT * FROM jobs ORDER BY id")]
         events = [dict(r) for r in db.execute("SELECT * FROM events ORDER BY seq")]
         teams = [companies.profile(db, r) for r in db.execute("SELECT * FROM companies ORDER BY rowid")]
+        quality.annotate(db, teams, jobs)
         ledger = royalties.records(db)
         companies.buildings(teams, jobs, ledger["releases"], ledger["sales"], online)
         return dict(you=me["name"], now=now, members=members, jobs=jobs,
